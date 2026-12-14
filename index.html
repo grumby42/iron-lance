@@ -39,6 +39,8 @@ table{border-collapse:collapse;margin:8px 0 12px;font-size:14px}
 td{padding:3px 14px 3px 0}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row button{min-height:44px;min-width:130px;font-weight:700}
+.rank{font-size:13px;line-height:1.5;margin:0 0 12px;padding:8px 10px;border:1px solid #47606f;border-radius:8px;background:#17212a}
+.rank b{color:#ffd36b}.rank select{font:inherit;color:#dfe8ee;background:#11181e;border:1px solid #5d7a8c;border-radius:6px;padding:5px;margin-left:8px}
 .shop{margin-top:14px;border-top:1px solid #33444f;padding-top:10px}
 .card.sm{padding:9px;font-size:13px}.card.sm p{margin:4px 0 8px}.card.sm button{min-height:38px}
 .paint{margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:13px;border-top:1px solid #33444f;padding-top:10px}
@@ -73,7 +75,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 'use strict';
-const BUILD='MECH-20261214-2336Z', BUILT='2026-12-14 23:36:53';
+const BUILD='MECH-20261214-2349Z', BUILT='2026-12-14 23:49:32';
 const T=THREE, $=id=>document.getElementById(id);
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -175,9 +177,9 @@ const world=new T.Group();scene.add(world);
 
 /* ---------- data ---------- */
 const CLS={
-  light:{label:'Kestrel',s:.75,speed:25,turn:1.9,armor:95,r:3.2,pref:75,dm:.7},
-  medium:{label:'Bulwark',s:1,speed:18,turn:1.4,armor:160,r:4.1,pref:110,dm:1},
-  heavy:{label:'Maul',s:1.3,speed:12.5,turn:1.0,armor:250,r:5.2,pref:135,dm:1.35}
+  light:{label:'Kestrel',s:.75,speed:25,turn:1.9,armor:125,r:3.2,pref:75,dm:.7},
+  medium:{label:'Bulwark',s:1,speed:18,turn:1.4,armor:210,r:4.1,pref:110,dm:1},
+  heavy:{label:'Maul',s:1.3,speed:12.5,turn:1.0,armor:320,r:5.2,pref:135,dm:1.35}
 };
 const WEP={
   laser:{tag:'LAS',dmg:9,heat:15,cd:.7,range:260,ammo:Infinity},
@@ -355,7 +357,7 @@ function mech(cls,team,x,z,name,opt){
 }
 function turret(x,z){
   const g=new T.Group();cyl(g,3.4,3,M.dark,0,1.5,0);box(g,3.6,2.2,3.6,M.red,0,4.1,0);box(g,.7,.7,5,M.redD,1,4.2,3);box(g,.7,.7,5,M.redD,-1,4.2,3);
-  return addUnit({kind:'turret',team:1,x,z,name:'Turret',mesh:g,maxhp:120,r:4,h:4.3,hc:3,hitR:4.6,armed:true,weps:['laser','cannon'],cls:{dm:.9,turn:1.5},sensor:250});
+  return addUnit({kind:'turret',team:1,x,z,name:'Turret',mesh:g,maxhp:170,r:4,h:4.3,hc:3,hitR:4.6,armed:true,weps:['laser','cannon'],cls:{dm:.9,turn:1.5},sensor:250});
 }
 function struct(type,team,x,z,name,hp){
   const g=new T.Group();let hitR=8,hc=5,r=7;
@@ -460,6 +462,7 @@ function damage(u,d,src){
   u.hp-=d;
   if(src&&src.isPlayer&&G.view==='cockpit'){G.stats.dealt+=d;G.stats.hits++;}
   if(u.isPlayer){G.stats.taken+=d;G.flash=.3;sfx('hit');}
+  if(src&&src.isPlayer&&u===G.orderMark)G.comp.tdmg+=d;
   if(src&&src.alive&&u.armed&&(!u.target||!u.target.alive))u.target=src;
   if(u.hp<=0)kill(u,src);
 }
@@ -473,6 +476,11 @@ function kill(u,src){
   if(src&&src.team===0&&u.team===1){G.stats.kills++;if(src.isPlayer)G.stats.pk++;}
   say((u.team?'':'FRIENDLY ')+u.name+' destroyed');
   G.sel=G.sel.filter(s=>s!==u);
+  if(u.isLead&&G.player&&G.player.alive){
+    G.cmd=2;G.orderText='';G.orderMark=null;const sl=[{ox:15,oz:-13},{ox:-15,oz:-13}];let n=0;
+    for(const v of G.lance)if(v.alive&&!v.isPlayer){v.cmdable=true;v.slot=sl[n++%2];v.order=Object.assign({type:'follow',leader:G.player},v.slot);}
+    say('Lance lead is down. You have command.',6);sfx('warn');if(G.view==='command')refreshChips();
+  }
 }
 function updateShots(dt){
   for(const s of G.shots){
@@ -536,7 +544,7 @@ function updateAI(u,dt){
     const dx=wp.x-u.pos.x,dz=wp.z-u.pos.z,d=Math.hypot(dx,dz);
     if(d<6){u.wp++;if(u.wp>=u.route.length){u.arrived=true;u.alive=false;u.mesh.visible=false;say(u.name+' reached the exit');}return;}
     const dd=angDiff(Math.atan2(dx,dz),u.yaw);u.yaw+=clamp(dd,-1.2*dt,1.2*dt);
-    u.pos.x+=Math.sin(u.yaw)*6.5*dt;u.pos.z+=Math.cos(u.yaw)*6.5*dt;collide(u);return;
+    if(G.mission.halt)return;u.odo=(u.odo||0)+6.5*dt;u.pos.x+=Math.sin(u.yaw)*6.5*dt;u.pos.z+=Math.cos(u.yaw)*6.5*dt;collide(u);return;
   }
   u.aiT-=dt;
   if(u.aiT<=0){
@@ -683,7 +691,7 @@ function proj(x,y,z){_v.set(x,y,z).project(cam);if(_v.z>1||_v.z<-1)return null;r
 function tapCommand(x,y){
   let best=null,bd=38;
   for(const u of G.units){if(!u.alive)continue;const p=proj(u.pos.x,u.hc,u.pos.z);if(!p)continue;const d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;best=u;}}
-  if(best&&best.team===0&&best.kind==='mech'){G.sel=[best];refreshChips();return;}
+  if(best&&best.team===0&&best.kind==='mech'){if(best.isPlayer||best.cmdable){G.sel=[best];refreshChips();}else say(best.name+' is not under your command');return;}
   const sel=G.sel.filter(u=>u.alive);
   if(!sel.length){say('Select a mech first');return;}
   if(best&&best.team===1){
@@ -699,14 +707,15 @@ const names=a=>a.length===G.lance.filter(u=>u.alive).length&&a.length>1?'Lance':
 function refreshChips(){
   const c=$('cmd');c.innerHTML='';
   const mk=(label,on,fn,dis)=>{const b=document.createElement('button');b.textContent=label;if(on)b.classList.add('on');b.disabled=!!dis;b.addEventListener('click',fn);c.appendChild(b);return b;};
-  for(const u of G.lance)mk(u.isPlayer?'YOU':u.name,G.sel.includes(u),()=>{G.sel=[u];refreshChips();},!u.alive);
-  const alive=G.lance.filter(u=>u.alive);
+  const mine=G.lance.filter(u=>u.isPlayer||u.cmdable);
+  for(const u of mine)mk(u.isPlayer?'YOU':u.name,G.sel.includes(u),()=>{G.sel=[u];refreshChips();},!u.alive);
+  const alive=mine.filter(u=>u.alive);
   mk('ALL',G.sel.length===alive.length&&alive.length>1,()=>{G.sel=alive.slice();refreshChips();});
   mk('FORM UP',false,()=>{
     let n=0;for(const u of G.sel)if(!u.isPlayer&&u.alive&&G.player.alive){u.order=Object.assign({type:'follow',leader:G.player},u.slot);n++;}
     say(n?'Forming up on you':'Select lancemates to form up');if(n)sfx('order');
   });
-  const s=document.createElement('span');s.textContent='Tap ground: move. Tap enemy: attack. Drag: pan. Pinch: zoom.';c.appendChild(s);
+  const s=document.createElement('span');s.textContent=(G.cmd<2?(G.cmd?'Corporal: you command Wren. ':'Recruit: you command only your own mech. '):'')+'Tap ground: move. Tap enemy: attack. Drag: pan. Pinch: zoom.';c.appendChild(s);
 }
 function setView(v){
   G.view=v;const p=G.player;
@@ -755,102 +764,178 @@ function updatePlayer(p,dt){
 }
 
 /* ---------- missions ---------- */
+const RANKS=[['Recruit',0,'You fly as a wingman and follow the lance lead. In the map you can direct only your own mech.'],['Corporal',250,'You still take orders, and you command one wingman (Wren).'],['Lieutenant',650,'You lead the lance and command all three lancemates.']];
+const rankOf=m=>m>=RANKS[2][1]?2:m>=RANKS[1][1]?1:0;
 function spawnLance(x,z,yaw){
-  const p=mech('medium',0,x,z,'You',{isPlayer:true,yaw});
-  const slots=[{ox:15,oz:-13},{ox:-15,oz:-13},{ox:0,oz:-27}],defs=[['light','Wren'],['medium','Tully'],['heavy','Brick']];
-  G.player=p;G.lance=[p];
-  defs.forEach((d,i)=>{const s=slots[i],c=Math.cos(yaw),sn=Math.sin(yaw);
-    const u=mech(d[0],0,x+s.ox*c+s.oz*sn,z-s.ox*sn+s.oz*c,d[1],{yaw});u.slot=s;u.order=Object.assign({type:'follow',leader:p},s);G.lance.push(u);});
-  G.sel=G.lance.slice(1);
+  const c=Math.cos(yaw),sn=Math.sin(yaw),at=(ox,oz)=>[x+ox*c+oz*sn,z-ox*sn+oz*c],cmd=G.cmd;
+  const pp=cmd<2?at(-15,-13):[x,z],p=mech('medium',0,pp[0],pp[1],'You',{isPlayer:true,yaw});
+  G.player=p;G.lance=[p];G.lead=null;G.hadLead=false;
+  const mk=(cls,name,ox,oz)=>{const q=at(ox,oz),u=mech(cls,0,q[0],q[1],name,{yaw});G.lance.push(u);return u;};
+  if(cmd>=2){
+    [['light','Wren',15,-13],['medium','Tully',-15,-13],['heavy','Brick',0,-27]].forEach(d=>{const u=mk(d[0],d[1],d[2],d[3]);u.slot={ox:d[2],oz:d[3]};u.cmdable=true;u.order=Object.assign({type:'follow',leader:p},u.slot);});
+  }else{
+    const L=mk('medium','Lt. Tully',0,0);L.isLead=true;L.maxhp*=1.6;L.hp=L.maxhp;L.order={type:'guard',x:L.pos.x,z:L.pos.z};G.lead=L;G.hadLead=true;
+    const b=mk('heavy','Brick',15,-13);b.slot={ox:15,oz:-13};b.order=Object.assign({type:'follow',leader:L},b.slot);
+    const w=mk('light','Wren',cmd?-28:0,cmd?-24:-27);
+    if(cmd){w.slot={ox:13,oz:-12};w.cmdable=true;w.order=Object.assign({type:'follow',leader:p},w.slot);}
+    else{w.slot={ox:0,oz:-27};w.order=Object.assign({type:'follow',leader:L},w.slot);}
+  }
+  G.sel=G.lance.filter(u=>u.cmdable);
 }
-const foe=(cls,x,z,order,yaw)=>{const u=mech(cls,1,x,z,null,{yaw:yaw||Math.PI});u.order=order||{type:'guard',x,z,leash:190};return u;};
+/* lance lead (career, below Lieutenant): picks a goal each second and passes it to you as an order */
+function leadHunt(L,range,fallback,cx,cz){
+  const cur=L.order&&L.order.type==='attack'?L.order.target:null,dist=e=>cx===undefined?d2(L,e):Math.hypot(e.pos.x-cx,e.pos.z-cz);
+  if(cur&&cur.alive&&cur.armed&&dist(cur)<range*1.3)return{type:'attack',target:cur};
+  let best=null,bd=range;for(const e of G.units)if(e.alive&&e.team===1&&e.armed){const d=dist(e);if(d<bd){bd=d;best=e;}}
+  return best?{type:'attack',target:best}:fallback;
+}
+function setOrder(t,mark){if(t!==G.orderText){G.orderText=t;say(G.lead.name+': '+t,3);sfx('order');}G.orderMark=mark;}
+function applyLeadGoal(){
+  const L=G.lead,o=G.mission.leadGoal(L);if(!o)return;
+  if(o.type==='attack'){
+    if(!(L.order&&L.order.type==='attack'&&L.order.target===o.target)){L.order={type:'attack',target:o.target};L.target=o.target;L.aiT=0;}
+    setOrder('Engage '+o.target.name,o.target);
+  }else{
+    if(Math.hypot(o.x-L.pos.x,o.z-L.pos.z)>15)L.order={type:'move',x:o.x,z:o.z};
+    setOrder(o.label||'Form on me',L);
+  }
+}
+const foe=(cls,x,z,order,yaw)=>{const u=mech(cls,1,clamp(x,-475,475),clamp(z,-475,475),null,{yaw:yaw||Math.PI});u.order=order||{type:'guard',x:u.pos.x,z:u.pos.z,leash:190};return u;};
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+const hostilesLeft=f=>G.units.filter(u=>u.alive&&u.team===1&&(!f||f(u))).length;
+function padMark(x,z,r){const m=new T.Mesh(CYL,new T.MeshBasicMaterial({color:0x8ff0c0,transparent:true,opacity:.35,depthWrite:false}));m.scale.set(r,.3,r);m.position.set(x,.2,z);world.add(m);
+  const b=new T.Mesh(CYL,M.lamp);b.scale.set(.5,26,.5);b.position.set(x,13,z);world.add(b);}
 const MISSIONS=[
-{id:'strike',tag:'STRIKE',name:'Glass Ridge',brief:'Destroy the relay tower, generator and depot at the outpost to the north. Two turrets and a mech patrol defend it.',
+{id:'strike',tag:'STRIKE · 3 PHASES',name:'Glass Ridge',brief:'Break the picket line, destroy the relay tower, generator and depot at the outpost, then fall back to the extraction point before the counterattack overruns you.',
   setup(){
-    spawnLance(0,-330,0);
-    this.objs=[struct('tower',1,-34,268,'Relay tower',170),struct('gen',1,34,276,'Generator',210),struct('depot',1,0,318,'Depot',260)];
-    turret(-70,222);turret(70,222);
-    foe('light',-150,60,{type:'patrol',pts:[{x:-170,z:60},{x:170,z:60}],i:1});
-    foe('light',40,225);foe('medium',-20,245);
-    scatter(34,(x,z,r)=>Math.hypot(x,z+330)<70||Math.hypot(x,z-270)<95);
+    spawnLance(0,-430,0);this.phase=0;this.lz={x:0,z:-430};
+    this.picket=[turret(-45,-115),turret(50,-105),foe('light',-170,-70,{type:'patrol',pts:[{x:-190,z:-70},{x:190,z:-70}],i:1}),foe('light',0,-85)];
+    this.objs=[struct('tower',1,-34,278,'Relay tower',170),struct('gen',1,34,286,'Generator',210),struct('depot',1,0,330,'Depot',260)];
+    turret(-75,232);turret(75,232);foe('light',50,235);foe('medium',-25,250);foe('medium',120,300,{type:'patrol',pts:[{x:150,z:210},{x:-150,z:210}],i:0});
+    scatter(34,(x,z,r)=>Math.hypot(x,z+430)<70||Math.hypot(x,z-285)<100||Math.hypot(x,z+100)<60);
   },
-  update(){if(this.objs.every(o=>!o.alive))end(true,'Outpost destroyed.');},
-  obj(){return'Destroy outpost structures: '+this.objs.filter(o=>!o.alive).length+'/3';},
-  marks(){return this.objs.filter(o=>o.alive);}
-},
-{id:'escort',tag:'ESCORT',name:'Long Haul',brief:'Three supply trucks cross the valley west to east. Raiders will hit the road along the way. Get at least two trucks out the far side.',
-  setup(){
-    const R=this.route=[{x:-440,z:0},{x:-150,z:45},{x:110,z:-35},{x:440,z:10}];
-    const RM=new T.MeshStandardMaterial({color:0x5f5747,roughness:1,metalness:0});
-    for(let i=0;i<R.length-1;i++){const a=i?R[i]:{x:-520,z:0},b=i<R.length-2?R[i+1]:{x:520,z:R[i+1].z+ (R[i+1].z-R[i].z)*.24},dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);
-      const m=new T.Mesh(BOX,RM);m.scale.set(13,.12,L+12);m.position.set((a.x+b.x)/2,.07,(a.z+b.z)/2);m.rotation.y=Math.atan2(dx,dz);m.receiveShadow=true;world.add(m);}
-    this.trucks=[0,1,2].map(i=>truck(-440-i*26,0,'Truck '+(i+1),R));
-    this.trucks.forEach((t,i)=>{if(i){t.pos.x=-440-i*26;t.wp=0;}});
-    spawnLance(-400,-34,Math.PI/2);
-    this.stage=0;
-    scatter(36,(x,z,r)=>{for(let i=0;i<R.length-1;i++)if(segDist(x,z,R[i],R[i+1])<r+34)return true;return Math.hypot(x+400,z+34)<70;});
-  },
-  ambush(list){for(const a of list){const tg=this.trucks.find(t=>t.alive)||G.player;const u=foe(a[0],a[1],a[2]);u.order={type:'attack',target:tg};u.sensor=200;}say('Contacts inbound on the convoy');sfx('warn');},
   update(){
-    const lead=Math.max(...this.trucks.filter(t=>t.alive).map(t=>t.pos.x),-999);
-    if(this.stage===0&&lead>-300){this.stage=1;this.ambush([['light',-140,250],['light',-90,-240]]);}
-    if(this.stage===1&&lead>-40){this.stage=2;this.ambush([['medium',160,240],['light',200,-250]]);}
-    if(this.stage===2&&lead>200){this.stage=3;this.ambush([['heavy',470,150],['light',460,-170]]);}
+    if(this.phase===0&&this.picket.every(u=>!u.alive)){this.phase=1;say('Picket line broken. Push north to the outpost.',5);}
+    if(this.phase<2&&this.objs.every(o=>!o.alive)){
+      this.phase=2;padMark(this.lz.x,this.lz.z,16);
+      for(const d of[['heavy',-120,470],['medium',60,475],['light',200,470]]){const u=foe(d[0],d[1],d[2]);u.order={type:'attack',target:G.player};u.sensor=260;}
+      say('Outpost destroyed. Counterattack inbound: fall back to extraction.',6);sfx('warn');
+    }
+    if(this.phase===2&&Math.hypot(G.player.pos.x-this.lz.x,G.player.pos.z-this.lz.z)<22)end(true,'Outpost destroyed and the lance extracted.');
+  },
+  obj(){return this.phase===0?'Phase 1/3: break the picket line ('+this.picket.filter(u=>u.alive).length+' left)':this.phase===1?'Phase 2/3: destroy outpost structures '+this.objs.filter(o=>!o.alive).length+'/3':'Phase 3/3: reach the extraction beacon to the south';},
+  leadGoal(L){
+    if(this.phase===0)return leadHunt(L,420,{type:'move',x:0,z:-150});
+    if(this.phase===1){const o=this.objs.find(o=>o.alive);return leadHunt(L,210,o?{type:'attack',target:o}:null);}
+    return leadHunt(L,110,{type:'move',x:this.lz.x+14,z:this.lz.z,label:'Fall back to extraction'});
+  }
+},
+{id:'escort',tag:'ESCORT · LONG ROUTE',name:'Long Haul',brief:'Three supply trucks cross the valley on a winding road. Expect four ambushes and a turret roadblock that halts the convoy until you clear it. Get at least two trucks out.',
+  setup(){
+    const R=this.route=[{x:-420,z:-290},{x:-290,z:-250},{x:-200,z:-60},{x:-40,z:40},{x:80,z:-80},{x:230,z:-40},{x:330,z:150},{x:470,z:260}];
+    const RM=new T.MeshStandardMaterial({color:0x5f5747,roughness:1,metalness:0});
+    for(let i=0;i<R.length-1;i++){const a=R[i],b=R[i+1],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz),ex=(i===0||i===R.length-2)?90:0;
+      const m=new T.Mesh(BOX,RM);m.scale.set(13,.12,L+12+ex);m.position.set((a.x+b.x)/2+(i===0?-1:i===R.length-2?1:0)*dx/L*ex/2,.07,(a.z+b.z)/2+(i===0?-1:i===R.length-2?1:0)*dz/L*ex/2);m.rotation.y=Math.atan2(dx,dz);m.receiveShadow=true;world.add(m);}
+    const d0=Math.atan2(R[1].x-R[0].x,R[1].z-R[0].z);
+    this.trucks=[0,1,2].map(i=>{const t=truck(R[0].x-Math.sin(d0)*24*i,R[0].z-Math.cos(d0)*24*i,'Truck '+(i+1),R);t.yaw=d0;t.odo=-24*i;return t;});
+    spawnLance(R[0].x+30,R[0].z-34,d0);
+    this.stage=0;this.halt=false;this.rb={x:300,z:95};
+    this.block=[turret(262,78),turret(322,58)];this.block.forEach(t=>{t.sensor=175;});
+    this.amb=[[150,['light','light']],[430,['medium','light']],[700,['medium','medium']],[1080,['heavy','light','light']]];
+    scatter(34,(x,z,r)=>{for(let i=0;i<R.length-1;i++)if(segDist(x,z,R[i],R[i+1])<r+34)return true;return Math.hypot(x-R[0].x,z-R[0].z)<90||Math.hypot(x-280,z-70)<70;});
+  },
+  leadTruck(){let b=null;for(const t of this.trucks)if(t.alive&&(!b||t.odo>b.odo))b=t;return b;},
+  update(){
+    const lt=this.leadTruck();
+    if(lt){
+      const a=this.amb[this.stage];
+      if(a&&lt.odo>a[0]){this.stage++;a[1].forEach((c,i)=>{const sd=i%2?-1:1,u=foe(c,lt.pos.x+Math.cos(lt.yaw)*sd*250+Math.sin(lt.yaw)*(70+i*20),lt.pos.z-Math.sin(lt.yaw)*sd*250+Math.cos(lt.yaw)*(70+i*20));u.order={type:'attack',target:lt};u.sensor=200;});
+        say('Ambush '+this.stage+' of 4: contacts closing on the convoy',5);sfx('warn');}
+      const blk=this.block.some(t=>t.alive),near=Math.hypot(lt.pos.x-this.rb.x,lt.pos.z-this.rb.z)<215;
+      if(blk&&near&&!this.halt){this.halt=true;say('Convoy halted: turret roadblock ahead. Clear it.',6);sfx('warn');}
+      if(this.halt&&!blk){this.halt=false;say('Roadblock clear. Convoy rolling.',4);}
+    }
     const arr=this.trucks.filter(t=>t.arrived).length,lost=this.trucks.filter(t=>!t.alive&&!t.arrived).length;
     if(lost>=2)end(false,'Too many trucks were lost.');
     else if(arr+lost===3&&arr>=2)end(true,arr+' of 3 trucks made it through.');
   },
-  obj(){const arr=this.trucks.filter(t=>t.arrived).length,lost=this.trucks.filter(t=>!t.alive&&!t.arrived).length;return'Escort convoy: '+arr+' out, '+lost+' lost (need 2 of 3)';},
-  marks(){return[];}
+  obj(){const arr=this.trucks.filter(t=>t.arrived).length,lost=this.trucks.filter(t=>!t.alive&&!t.arrived).length;return(this.halt?'Clear the roadblock · ':'Escort convoy · ')+arr+' out, '+lost+' lost (need 2 of 3) · ambush '+this.stage+'/4';},
+  leadGoal(L){const lt=this.leadTruck();if(!lt)return null;
+    if(this.halt){const t=this.block.find(t=>t.alive);if(t)return leadHunt(L,150,{type:'attack',target:t},lt.pos.x,lt.pos.z);}
+    return leadHunt(L,230,{type:'move',x:lt.pos.x+Math.sin(lt.yaw)*45,z:lt.pos.z+Math.cos(lt.yaw)*45,label:'Stay with the convoy'},lt.pos.x,lt.pos.z);}
 },
-{id:'hold',tag:'DEFEND',name:'Hold the Ridge',brief:'Keep the signal beacon alive for five minutes. Attack waves arrive about once a minute and get heavier each time.',
+{id:'hold',tag:'DEFEND · 7 WAVES',name:'Hold the Ridge',brief:'Keep the signal beacon alive for seven minutes. Seven waves arrive about once a minute from different directions, and they get heavier each time.',
   setup(){
-    this.beacon=struct('beacon',0,0,0,'Beacon',520);
-    spawnLance(0,-34,0);
-    this.left=300;this.wave=0;this.next=6;
-    this.waves=[['light','light'],['light','medium'],['medium','medium','light'],['heavy','medium','light'],['heavy','heavy','medium']];
-    scatter(30,(x,z,r)=>Math.hypot(x,z)<90);
+    this.beacon=struct('beacon',0,0,0,'Beacon',680);
+    spawnLance(0,-36,0);
+    this.left=420;this.wave=0;this.next=6;
+    this.waves=[['light','light'],['light','medium'],['medium','medium','light'],['heavy','light','light'],['heavy','medium','medium'],['heavy','heavy','light'],['heavy','heavy','medium','light']];
+    scatter(30,(x,z,r)=>Math.hypot(x,z)<95);
   },
   update(dt){
     this.left-=dt;this.next-=dt;
     if(this.next<=0&&this.wave<this.waves.length){
-      const a=rand(6.28);this.waves[this.wave].forEach((c,i)=>{const b=a+(i-1)*.16,u=foe(c,Math.sin(b)*400,Math.cos(b)*400);u.order={type:'attack',target:this.beacon};u.sensor=170;});
-      this.wave++;this.next=58;say('Wave '+this.wave+' inbound');sfx('warn');
+      const a=rand(6.28);this.waves[this.wave].forEach((c,i)=>{const b=a+(i-1)*.16,u=foe(c,Math.sin(b)*410,Math.cos(b)*410);u.order={type:'attack',target:this.beacon};u.sensor=170;});
+      this.wave++;this.next=55;say('Wave '+this.wave+' of 7 inbound',5);sfx('warn');
     }
     if(!this.beacon.alive)end(false,'The beacon was destroyed.');
     else if(this.left<=0)end(true,'The ridge held.');
   },
-  obj(){return'Hold the beacon: '+fmt(this.left)+'  ·  wave '+this.wave+'/5';},
-  marks(){return[];}
+  obj(){return'Hold the beacon: '+fmt(this.left)+'  ·  wave '+this.wave+'/7';},
+  leadGoal(L){return leadHunt(L,250,{type:'move',x:0,z:-34,label:'Hold at the beacon'},0,0);}
+},
+{id:'sweep',tag:'SEARCH AND DESTROY',name:'Dry Wells',brief:'Three raider camps are spread across the basin, each with a turret, a depot and a mech guard. Clear all three, then destroy the command lance that comes to avenge them.',
+  setup(){
+    spawnLance(-400,-400,.8);this.boss=null;
+    this.camps=[{x:-290,z:170,g:['light','light']},{x:250,z:-270,g:['medium','light']},{x:270,z:280,g:['heavy','medium']}];
+    for(const c of this.camps){c.units=[struct('depot',1,c.x,c.z,'Camp depot',220),turret(c.x-34,c.z-30)];c.g.forEach((k,i)=>c.units.push(foe(k,c.x+40-i*70,c.z-45)));}
+    scatter(36,(x,z,r)=>Math.hypot(x+400,z+400)<80||this.camps.some(c=>Math.hypot(x-c.x,z-c.z)<85));
+  },
+  cleared(){return this.camps.filter(c=>c.units.every(u=>!u.alive)).length;},
+  update(){
+    if(!this.boss&&this.cleared()===3){
+      this.boss=[['heavy',-40,20],['heavy',40,20],['medium',0,-40]].map(d=>{const u=foe(d[0],d[1],d[2]);u.order={type:'attack',target:G.player};u.sensor=320;u.name='Command '+u.name;return u;});
+      say('Camps cleared. Command lance detected at the basin centre.',6);sfx('warn');
+    }
+    if(this.boss&&this.boss.every(u=>!u.alive))end(true,'The basin is clear.');
+  },
+  obj(){return this.boss?'Destroy the command lance: '+this.boss.filter(u=>u.alive).length+' left':'Clear raider camps: '+this.cleared()+'/3';},
+  leadGoal(L){
+    if(this.boss)return leadHunt(L,900,null);
+    let best=null,bd=1e9;for(const c of this.camps){if(c.units.every(u=>!u.alive))continue;const d=Math.hypot(c.x-L.pos.x,c.z-L.pos.z);if(d<bd){bd=d;best=c;}}
+    if(!best)return null;const st=best.units.find(u=>u.alive);
+    return leadHunt(L,230,bd<150?{type:'attack',target:st}:{type:'move',x:best.x-40,z:best.z-70,label:'Advance on the next camp'});
+  }
 }];
 function end(win,text){if(G.result)return;G.result={win,text};G.endT=2.6;say(win?'MISSION COMPLETE':'MISSION FAILED',6);}
 function startMission(m){
   initAudio();
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}).catch(()=>{});}catch(e){}
-  world.clear();UPL=Object.assign({},loadSave().up);
-  Object.assign(G,{state:'play',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],marks:[],paused:false,flash:0,pt:null,lock:0,endT:0,result:null,mission:m,zoom:230,
+  world.clear();const sv0=loadSave();UPL=Object.assign({},sv0.up);
+  Object.assign(G,{state:'play',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],marks:[],paused:false,flash:0,pt:null,lock:0,endT:0,result:null,mission:m,zoom:230,career:sv0.mode!=='free',cmd:sv0.mode!=='free'?rankOf(sv0.merit||0):2,comp:{t:0,ok:0,tdmg:0},lead:null,hadLead:false,orderText:'',orderMark:null,leadT:0,inPos:true,
     stats:{shots:0,hits:0,dealt:0,taken:0,kills:0,pk:0}});
   m.setup();
   $('menu').classList.add('hide');$('top').classList.remove('hide');$('bPause').classList.remove('on');
-  setView('cockpit');say(m.name+': '+m.obj(),6);
+  setView('cockpit');say(m.name+': '+m.obj(),6);if(G.lead)say('You are wingman to '+G.lead.name+'. Follow the orders line.',7);
 }
 
 /* ---------- menus ---------- */
 function loadSave(){try{return JSON.parse(localStorage.getItem('ironlance.v1'))||{};}catch(e){return{};}}
 function storeSave(s){try{localStorage.setItem('ironlance.v1',JSON.stringify(s));}catch(e){}}
-const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v1.4 squad command</div>';
+const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v1.5 career</div>';
 function showMenu(){
   G.state='menu';$('top').classList.add('hide');$('fire').classList.add('hide');$('cmd').classList.add('hide');$('menu').classList.remove('hide');
   const sv=loadSave();
-  $('menuIn').innerHTML='<h1>IRON LANCE</h1><div class="sub">Pilot one mech from the cockpit. Command three more from the map.</div><div class="cards">'+
+  $('menuIn').innerHTML='<h1>IRON LANCE</h1><div class="sub">Pilot one mech from the cockpit. Earn the rank to command the lance from the map.</div>'+
+    (()=>{const mer=sv.merit||0,rk=rankOf(mer),free=sv.mode==='free';return'<div class="rank"><b>'+(free?'Free play':'Rank: '+RANKS[rk][0])+'</b> · '+(free?'Full lance command, no merit earned.':RANKS[rk][2]+' Merit '+mer+(rk<2?' / '+RANKS[rk+1][1]+' for '+RANKS[rk+1][0]:''))+
+      ' <label>Mode <select id="pMode"><option value="career">Career</option><option value="free">Free play</option></select></label></div>';})()+'<div class="cards">'+
     MISSIONS.map((m,i)=>'<div class="card"><div class="tag">'+m.tag+'</div><h2>'+m.name+'</h2><p>'+m.brief+'</p><div class="best">'+
       (sv[m.id]?'Completed, best time '+fmt(sv[m.id].best):'Not yet completed')+'</div><button data-i="'+i+'">Launch</button></div>').join('')+
     '</div><div class="shop"><h2>Refit bay · '+(sv.cr||0)+' credits</h2><div class="cards">'+
     UPG.map(u=>{const lv=(sv.up&&sv.up[u[0]])||0;return'<div class="card sm"><b>'+u[1]+'</b> · Lv '+lv+'/3<p>'+u[2]+' per level</p><button data-up="'+u[0]+'"'+(lv>=3||(sv.cr||0)<COST[lv]?' disabled':'')+'>'+(lv>=3?'Maxed':'Buy · '+COST[lv]+' cr')+'</button></div>';}).join('')+
     '</div><div class="sub" style="margin:6px 0 0">Win missions and destroy enemies to earn salvage credits.</div></div><div class="help"><b>Cockpit, touch:</b> left thumb drives (up/down throttle, left/right turns the legs). Drag on the right to twist the torso and aim. Hold LAS, AC or MSL to fire. Missiles need a lock: keep the reticle on a target until the ring closes.<br>'+
     '<b>Tilt:</b> tap TILT in a mission, then lean the phone forward to walk and roll it like a wheel to turn, which leaves both thumbs for aiming and weapons. Needs an https page on a phone.<br>'+
-    '<b>Map:</b> tap MAP. Pick lancemates with the chips, tap ground to move, tap an enemy to attack, FORM UP to bring them back. Your own mech fights on autopilot while you are in the map.<br>'+
+    '<b>Rank:</b> in Career you start as a wingman. Follow the ORDERS line and stay near the lead (white marker) to earn merit; Corporal commands one wingman, Lieutenant the whole lance. If the lead falls, command passes to you for that mission.<br><b>Map:</b> tap MAP. Pick lancemates with the chips, tap ground to move, tap an enemy to attack, FORM UP to bring them back. Your own mech fights on autopilot while you are in the map.<br>'+
     '<b>Keyboard:</b> WASD drive, mouse drag or Q/E aim, Space or 1 laser, 2 cannon, 3 missiles, Tab switches view, P pauses.<br>'+
     '<b>Heat:</b> lasers run hot. Reach 100% and the reactor shuts down for four seconds.</div>'+
     '<div class="paint"><b>Lance paint</b><label>Hull <input type="color" id="pA"></label><label>Trim <input type="color" id="pB"></label>'+
@@ -863,6 +948,7 @@ function showMenu(){
   $('pSnd').value=SND.theme;$('pVol').value=SND.vol;
   $('pSnd').addEventListener('change',e=>{SND.theme=e.target.value;saveSnd();});$('pVol').addEventListener('input',e=>{SND.vol=+e.target.value;saveSnd();});
   $('pTest').addEventListener('click',()=>{initAudio();sfx('laser');setTimeout(()=>sfx('cannon'),350);setTimeout(()=>sfx('missile'),750);setTimeout(()=>sfx('boom'),1500);});
+  $('pMode').value=sv.mode==='free'?'free':'career';$('pMode').addEventListener('change',e=>{const s2=loadSave();s2.mode=e.target.value;storeSave(s2);showMenu();});
   $('pGfx').value=GFX.hi?'high':'low';$('pGfx').addEventListener('change',e=>{GFX.hi=e.target.value==='high';try{localStorage.setItem('ironlance.gfx',GFX.hi?'high':'low');}catch(_){}sun.castShadow=GFX.hi;resize();});
   const pA=$('pA'),pB=$('pB'),pP=$('pPat'),drawPrev=()=>{const g=$('pPrev').getContext('2d'),t=patCanvas(PAINT.pat,44,PAINT.a);g.drawImage(t,0,0);g.drawImage(t,44,0);g.drawImage(patCanvas(PAINT.pat,44,PAINT.b),88,0);};
   pA.value=PAINT.a;pB.value=PAINT.b;pP.value=PAINT.pat;drawPrev();
@@ -877,6 +963,11 @@ function showDebrief(){
   const r=G.result,s=G.stats,m=G.mission;
   const sv=loadSave(),nSurv=G.lance.filter(u=>u.alive&&!u.isPlayer).length,earned=(r.win?300+nSurv*50:0)+s.kills*40;
   if(r.win&&(!sv[m.id]||G.t<sv[m.id].best))sv[m.id]={best:G.t};
+  let mer=0,promo='';
+  if(G.career){
+    mer=(r.win?120:20)+s.kills*8+(G.hadLead?Math.round(70*G.comp.ok/Math.max(1,G.comp.t))+Math.min(40,Math.round(G.comp.tdmg/10)):nSurv*20);if(!r.win)mer=Math.round(mer*.4);
+    const r0=rankOf(sv.merit||0);sv.merit=(sv.merit||0)+mer;const r1=rankOf(sv.merit);if(r1>r0)promo=' · PROMOTED to '+RANKS[r1][0];
+  }
   sv.cr=(sv.cr||0)+earned;storeSave(sv);
   G.state='debrief';$('top').classList.add('hide');$('fire').classList.add('hide');$('cmd').classList.add('hide');$('menu').classList.remove('hide');
   const surv=G.lance.filter(u=>u.alive&&!u.isPlayer).map(u=>u.name);
@@ -888,7 +979,8 @@ function showDebrief(){
     '<tr><td>Damage dealt / taken</td><td>'+Math.round(s.dealt)+' / '+Math.round(s.taken)+'</td></tr>'+
     '<tr><td>Your armor remaining</td><td>'+Math.round(100*G.player.hp/G.player.maxhp)+'%</td></tr>'+
     '<tr><td>Lancemates standing</td><td>'+(surv.length?surv.join(', '):'none')+'</td></tr>'+
-    '<tr><td>Salvage earned</td><td>'+earned+' credits (total '+sv.cr+')</td></tr></table>'+
+    '<tr><td>Salvage earned</td><td>'+earned+' credits (total '+sv.cr+')</td></tr>'+
+    (G.career?(G.hadLead?'<tr><td>Time in position</td><td>'+Math.round(100*G.comp.ok/Math.max(1,G.comp.t))+'%</td></tr>':'')+'<tr><td>Merit earned</td><td>'+mer+' (total '+sv.merit+')<b class="win">'+promo+'</b></td></tr>':'')+'</table>'+
     '<div class="row"><button id="bRetry">Retry</button><button id="bBack">Missions</button></div>'+stampHtml;
   $('bRetry').addEventListener('click',()=>startMission(m));$('bBack').addEventListener('click',showMenu);
 }
@@ -918,6 +1010,10 @@ function update(dt){
   for(const m of G.msgs)m.t-=dt;G.msgs=G.msgs.filter(m=>m.t>0);
   for(const m of G.marks)m.t-=dt;G.marks=G.marks.filter(m=>m.t>0);
   if(G.flash>0)G.flash-=dt;
+  if(G.lead&&G.lead.alive&&!G.result&&p.alive){
+    G.leadT-=dt;if(G.leadT<=0){G.leadT=1;applyLeadGoal();}
+    const m=G.orderMark;G.inPos=d2(p,G.lead)<125||(m&&m!==G.lead&&m.alive&&d2(p,m)<210);G.comp.t+=dt;if(G.inPos)G.comp.ok+=dt;
+  }
   if(!G.result){if(!p.alive)end(false,'Your mech was destroyed.');else G.mission.update(dt);}
   else{G.endT-=dt;if(G.endT<=0)showDebrief();}
 }
@@ -980,7 +1076,7 @@ function drawHUD(){
     for(const u of G.units){
       if(!u.alive||u===p)continue;
       const dx=u.pos.x-p.pos.x,dz=u.pos.z-p.pos.z;let bx=(dx*-f.z+dz*f.x)/330,by=(dx*f.x+dz*f.z)/330;const l=Math.hypot(bx,by);if(l>1){bx/=l;by/=l;}
-      hx.fillStyle=u.team?(u===G.pt?'#ffd36b':'#ff5a3c'):(u.kind==='mech'?'#6fb7ff':'#8ff0c0');
+      hx.fillStyle=u.team?(u===G.pt?'#ffd36b':'#ff5a3c'):(u===G.lead?'#ffffff':u.kind==='mech'?'#6fb7ff':'#8ff0c0');
       const s=u.kind==='struct'?5:u.kind==='mech'?4:3;hx.fillRect(rx+bx*R*.94-s/2,ry-by*R*.94-s/2,s,s);
     }
     hx.fillStyle='#8ff0c0';hx.beginPath();hx.moveTo(rx,ry-5);hx.lineTo(rx+4,ry+4);hx.lineTo(rx-4,ry+4);hx.fill();
@@ -996,8 +1092,10 @@ function drawHUD(){
     if(tilt.on&&tilt.ok){hx.fillStyle='rgba(0,0,0,.4)';hx.fillRect(W*.06,H*.5-40,8,80);hx.fillStyle='#8ff0c0';hx.fillRect(W*.06-2,H*.5-tilt.thr*38-2,12,4);
       hx.fillStyle='rgba(0,0,0,.4)';hx.fillRect(W*.06+16,H*.5+44,80,8);hx.fillStyle='#8ff0c0';hx.fillRect(W*.06+56+tilt.steer*38-2,H*.5+42,4,12);}
     // lance status
-    hx.textAlign='left';let ly=H*.12+fs*1.4;
-    for(const u of G.lance){if(u.isPlayer)continue;hx.fillStyle=u.alive?'#dfe8ee':'#7a8288';hx.fillText(u.name,W*.065,ly);if(u.alive)bar(W*.065+fs*3.6,ly-4,60,8,u.hp/u.maxhp,hpCol(u.hp/u.maxhp));else hx.fillText('LOST',W*.065+fs*3.6,ly);ly+=fs*1.35;}
+    const om=G.orderMark;
+    if(om&&om.alive&&G.lead&&G.lead.alive){const q=proj(om.pos.x,om.hc+om.hitR+3,om.pos.z);if(q){hx.fillStyle=om===G.lead?'#ffffff':'#ffb347';hx.beginPath();hx.moveTo(q.x,q.y);hx.lineTo(q.x-8,q.y-13);hx.lineTo(q.x+8,q.y-13);hx.fill();hx.textAlign='center';hx.fillText(om===G.lead?'LEAD':'ORDER',q.x,q.y-13-fs*.8);}}
+    hx.textAlign='left';let ly=H*.12+fs*1.4+(G.orderText?fs*1.9:0);
+    for(const u of G.lance){if(u.isPlayer)continue;hx.fillStyle=u.alive?'#dfe8ee':'#7a8288';hx.fillText(u.name,W*.065,ly);if(u.alive)bar(W*.065+fs*5.2,ly-4,60,8,u.hp/u.maxhp,hpCol(u.hp/u.maxhp));else hx.fillText('LOST',W*.065+fs*5.2,ly);ly+=fs*1.35;}
     if(G.flash>0){hx.fillStyle='rgba(255,60,30,'+clamp(G.flash,0,.3)+')';hx.fillRect(0,0,W,H);}
   }else{
     // command overlays
@@ -1018,6 +1116,7 @@ function drawHUD(){
   // shared: objective + messages
   hx.textAlign='left';hx.fillStyle='rgba(0,0,0,.45)';const ot=G.mission.obj();hx.fillRect(W*.06,H*.035,hx.measureText(ot).width+16,fs*1.7);
   hx.fillStyle='#ffd36b';hx.fillText(ot,W*.06+8,H*.035+fs*.87);
+  if(G.orderText&&G.lead&&G.lead.alive){const tx=(G.inPos?'ORDERS: ':'OUT OF POSITION · ')+G.orderText,oy=H*.035+fs*1.85;hx.fillStyle='rgba(0,0,0,.45)';hx.fillRect(W*.06,oy,hx.measureText(tx).width+16,fs*1.6);hx.fillStyle=G.inPos?'#ffffff':'#ffb347';hx.fillText(tx,W*.06+8,oy+fs*.82);}
   hx.textAlign='center';let my=H*.14;
   for(const m of G.msgs){hx.globalAlpha=clamp(m.t,0,1);const tw=hx.measureText(m.text).width;hx.fillStyle='rgba(0,0,0,.5)';hx.fillRect(W/2-tw/2-8,my-fs*.8,tw+16,fs*1.6);hx.fillStyle='#fff';hx.fillText(m.text,W/2,my);my+=fs*1.8;}
   hx.globalAlpha=1;
