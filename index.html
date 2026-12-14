@@ -41,6 +41,8 @@ td{padding:3px 14px 3px 0}
 .row button{min-height:44px;min-width:130px;font-weight:700}
 .rank{font-size:13px;line-height:1.5;margin:0 0 12px;padding:8px 10px;border:1px solid #47606f;border-radius:8px;background:#17212a}
 .rank b{color:#ffd36b}.rank select{font:inherit;color:#dfe8ee;background:#11181e;border:1px solid #5d7a8c;border-radius:6px;padding:5px;margin-left:8px}
+h2.pk{margin:16px 0 8px;font-size:17px;color:#ffd36b}h2.pk span{font-size:12px;font-weight:400;color:#dfe8ee;opacity:.75;margin-left:8px}
+table.spec{margin:8px 0 0;font-size:12px}table.spec td{padding:1px 12px 1px 0;vertical-align:top}table.spec td:first-child{color:#8ff0c0;font-weight:600}
 .shop{margin-top:14px;border-top:1px solid #33444f;padding-top:10px}
 .card.sm{padding:9px;font-size:13px}.card.sm p{margin:4px 0 8px}.card.sm button{min-height:38px}
 .paint{margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:13px;border-top:1px solid #33444f;padding-top:10px}
@@ -75,7 +77,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 'use strict';
-const BUILD='MECH-20261214-2349Z', BUILT='2026-12-14 23:49:32';
+const BUILD='MECH-20261214-2356Z', BUILT='2026-12-14 23:56:45';
 const T=THREE, $=id=>document.getElementById(id);
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -176,16 +178,21 @@ function cyl(par,r,h,mat,x,y,z){const m=new T.Mesh(CYL,mat);m.scale.set(r,h,r);m
 const world=new T.Group();scene.add(world);
 
 /* ---------- data ---------- */
-const CLS={
-  light:{label:'Kestrel',s:.75,speed:25,turn:1.9,armor:125,r:3.2,pref:75,dm:.7},
-  medium:{label:'Bulwark',s:1,speed:18,turn:1.4,armor:210,r:4.1,pref:110,dm:1},
-  heavy:{label:'Maul',s:1.3,speed:12.5,turn:1.0,armor:320,r:5.2,pref:135,dm:1.35}
-};
 const WEP={
   laser:{tag:'LAS',dmg:9,heat:15,cd:.7,range:260,ammo:Infinity},
   missile:{tag:'MSL',dmg:7,count:4,heat:11,cd:4.5,range:340,ammo:14,speed:75},
   cannon:{tag:'AC',dmg:16,heat:4,cd:1.3,range:300,ammo:45,speed:230}
 };
+const CLS={
+  light:{label:'Kestrel',role:'scout',s:.75,speed:25,turn:1.9,armor:125,r:4.4,pref:75,dm:.9,radar:480,
+    w:{laser:{tag:'PLS',dmg:6,heat:9,cd:.42,range:230},cannon:{tag:'LAC',dmg:10,heat:3,cd:.8,range:260,ammo:70},missile:null}},
+  medium:{label:'Bulwark',role:'all-round',s:1,speed:18,turn:1.4,armor:210,r:5.8,pref:110,dm:1,radar:330,w:{}},
+  heavy:{label:'Maul',role:'assault',s:1.3,speed:12.5,turn:1.0,armor:320,r:7.4,pref:135,dm:1,radar:300,
+    w:{laser:{tag:'HLAS',dmg:17,heat:24,cd:1.15,range:290},cannon:{tag:'HAC',dmg:28,heat:7,cd:2.0,range:320,ammo:28},missile:{count:6,heat:15,ammo:12}}}
+};
+for(const k in CLS){const c=CLS[k];c.wep={};for(const w in WEP)if(c.w[w]!==null)c.wep[w]=Object.assign({},WEP[w],c.w[w]);}
+const TURCLS={dm:.9,turn:1.5,wep:{laser:WEP.laser,cannon:WEP.cannon}};
+const COMP={balanced:['light','medium','heavy'],scout:['light','light','light'],assault:['heavy','heavy','heavy']};
 const G={state:'menu',view:'cockpit',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],sel:[],lance:[],player:null,mission:null,
   paused:false,stats:null,flash:0,pt:null,lock:0,endT:0,result:null,cx:0,cz:0,zoom:230,marks:[]};
 
@@ -345,7 +352,7 @@ function addUnit(o){
   const u=Object.assign({alive:true,yaw:0,twist:0,pitch:0,spd:0,heat:0,shut:0,cd:{},ammo:{},aiT:rand(.5),target:null,order:null,
     phase:rand(6),orb:rand()<.5?-1:1,los:false,armed:false,sensor:240,weps:[]},o);
   u.pos=new T.Vector3(o.x,0,o.z);u.hp=u.maxhp;u.mesh.position.copy(u.pos);u.mesh.rotation.y=u.yaw;
-  for(const k of u.weps){u.cd[k]=rand(1);u.ammo[k]=u.isPlayer?WEP[k].ammo+(k==='missile'?4*(UPL.missile||0):0):Infinity;}
+  for(const k of u.weps){u.cd[k]=rand(1);u.ammo[k]=u.isPlayer?u.cls.wep[k].ammo+(k==='missile'?4*(UPL.missile||0):0):Infinity;}
   world.add(u.mesh);G.units.push(u);return u;
 }
 function mech(cls,team,x,z,name,opt){
@@ -353,11 +360,11 @@ function mech(cls,team,x,z,name,opt){
   const A=team?M.red:(isP?M.you:M.blue),B=team?M.redD:(isP?M.youD:M.blueD);
   const m=buildMech(c.s,A,B);
   return addUnit(Object.assign({kind:'mech',cls:c,team,x,z,name:name||c.label,mesh:m.g,parts:m,maxhp:c.armor*(isP?1.4*(1+.15*(UPL.armor||0)):(team?1:1+.1*(UPL.lance||0))),
-    r:c.r,h:8.15*c.s,eye:10.6*c.s,hc:6.2*c.s,hitR:5.4*c.s,armed:true,weps:['laser','missile','cannon']},opt||{}));
+    r:c.r,h:8.15*c.s,eye:10.6*c.s,hc:6.2*c.s,hitR:5.4*c.s,armed:true,weps:Object.keys(c.wep)},opt||{}));
 }
 function turret(x,z){
   const g=new T.Group();cyl(g,3.4,3,M.dark,0,1.5,0);box(g,3.6,2.2,3.6,M.red,0,4.1,0);box(g,.7,.7,5,M.redD,1,4.2,3);box(g,.7,.7,5,M.redD,-1,4.2,3);
-  return addUnit({kind:'turret',team:1,x,z,name:'Turret',mesh:g,maxhp:170,r:4,h:4.3,hc:3,hitR:4.6,armed:true,weps:['laser','cannon'],cls:{dm:.9,turn:1.5},sensor:250});
+  return addUnit({kind:'turret',team:1,x,z,name:'Turret',mesh:g,maxhp:170,r:4,h:4.3,hc:3,hitR:4.6,armed:true,weps:['laser','cannon'],cls:TURCLS,sensor:250});
 }
 function struct(type,team,x,z,name,hp){
   const g=new T.Group();let hitR=8,hc=5,r=7;
@@ -435,7 +442,7 @@ function muzzle(u){return new T.Vector3(u.pos.x,(u.isPlayer&&G.view==='cockpit')
 function canFire(u,k){return u.alive&&u.shut<=0&&u.cd[k]<=0&&u.ammo[k]>0;}
 function fire(u,k,dir,tgt){
   if(!canFire(u,k))return false;
-  const w=WEP[k],manual=u.isPlayer&&G.view==='cockpit';
+  const w=u.cls.wep[k],manual=u.isPlayer&&G.view==='cockpit';
   u.cd[k]=w.cd*(manual?1:rand(1.4,1.9));u.ammo[k]--;u.heat+=w.heat*(manual?1:.6);
   const o=muzzle(u),mul=(manual?1:(u.cls.dm||1)*(u.team?.55:.8))*(u.isPlayer&&k!=='missile'?1+.1*(UPL[k]||0):1);
   if(k==='laser'){
@@ -477,7 +484,7 @@ function kill(u,src){
   say((u.team?'':'FRIENDLY ')+u.name+' destroyed');
   G.sel=G.sel.filter(s=>s!==u);
   if(u.isLead&&G.player&&G.player.alive){
-    G.cmd=2;G.orderText='';G.orderMark=null;const sl=[{ox:15,oz:-13},{ox:-15,oz:-13}];let n=0;
+    G.cmd=2;G.orderText='';G.orderMark=null;const sl=[{ox:20,oz:-17},{ox:-20,oz:-17}];let n=0;
     for(const v of G.lance)if(v.alive&&!v.isPlayer){v.cmdable=true;v.slot=sl[n++%2];v.order=Object.assign({type:'follow',leader:G.player},v.slot);}
     say('Lance lead is down. You have command.',6);sfx('warn');if(G.view==='command')refreshChips();
   }
@@ -559,7 +566,7 @@ function updateAI(u,dt){
     if(o&&o.type==='move'){if(dTo(o)<8)u.order={type:'guard',x:o.x,z:o.z};else dest=o;}
     else if(o&&o.type==='follow'&&o.leader.alive){
       const L=o.leader,c=Math.cos(L.yaw),s=Math.sin(L.yaw),fx=L.pos.x+o.ox*c+o.oz*s,fz=L.pos.z-o.ox*s+o.oz*c,dl=Math.hypot(fx-u.pos.x,fz-u.pos.z);
-      if(dl>(t?120:9)){dest={x:fx,z:fz};want=clamp(dl/25,.25,1);}
+      if(dl>(t?120:7)){dest={x:fx,z:fz};want=clamp(dl/25,.25,1);}
     }
     else if(o&&o.type==='patrol'&&!t){dest=o.pts[o.i];if(dTo(dest)<12)o.i=(o.i+1)%o.pts.length;}
     else if(o&&o.type==='guard'){const dg=dTo(o);if((!t&&dg>10)||(t&&dg>(o.leash||170)))dest=o;}
@@ -585,7 +592,7 @@ function updateAI(u,dt){
       _d.set(dx,t.hc-u.h,dz).normalize();const sp=u.team?.055:.04;
       const dir=new T.Vector3(_d.x+rand(-sp,sp),_d.y+rand(-sp,sp)*.6,_d.z+rand(-sp,sp)).normalize();
       for(const k of u.weps){
-        if(d>WEP[k].range)continue;
+        if(d>u.cls.wep[k].range)continue;
         if(k==='laser'&&u.heat>60)continue;
         if(k==='missile'&&(u.heat>65||d<45))continue;
         fire(u,k,dir,t);
@@ -750,7 +757,7 @@ function updatePlayer(p,dt){
   }
   if(best!==G.pt){G.pt=best;G.lock=0;}
   const was=G.lock;
-  if(best&&ba<.1&&bdist<WEP.missile.range)G.lock=Math.min(1,G.lock+dt/1.4);else G.lock=Math.max(0,G.lock-dt*2);
+  if(best&&ba<.1&&p.cls.wep.missile&&bdist<p.cls.wep.missile.range)G.lock=Math.min(1,G.lock+dt/1.4);else G.lock=Math.max(0,G.lock-dt*2);
   if(G.lock>=1&&was<1)sfx('lock');
   // fire
   if(held.laser||keys.Space||keys.Digit1)fire(p,'laser',aimDir.clone(),null);
@@ -767,18 +774,18 @@ function updatePlayer(p,dt){
 const RANKS=[['Recruit',0,'You fly as a wingman and follow the lance lead. In the map you can direct only your own mech.'],['Corporal',250,'You still take orders, and you command one wingman (Wren).'],['Lieutenant',650,'You lead the lance and command all three lancemates.']];
 const rankOf=m=>m>=RANKS[2][1]?2:m>=RANKS[1][1]?1:0;
 function spawnLance(x,z,yaw){
-  const c=Math.cos(yaw),sn=Math.sin(yaw),at=(ox,oz)=>[x+ox*c+oz*sn,z-ox*sn+oz*c],cmd=G.cmd;
-  const pp=cmd<2?at(-15,-13):[x,z],p=mech('medium',0,pp[0],pp[1],'You',{isPlayer:true,yaw});
+  const c=Math.cos(yaw),sn=Math.sin(yaw),at=(ox,oz)=>[x+ox*c+oz*sn,z-ox*sn+oz*c],cmd=G.cmd,cm=COMP[G.load.comp];
+  const pp=cmd<2?at(-20,-17):[x,z],p=mech(G.load.chassis,0,pp[0],pp[1],'You',{isPlayer:true,yaw});
   G.player=p;G.lance=[p];G.lead=null;G.hadLead=false;
   const mk=(cls,name,ox,oz)=>{const q=at(ox,oz),u=mech(cls,0,q[0],q[1],name,{yaw});G.lance.push(u);return u;};
   if(cmd>=2){
-    [['light','Wren',15,-13],['medium','Tully',-15,-13],['heavy','Brick',0,-27]].forEach(d=>{const u=mk(d[0],d[1],d[2],d[3]);u.slot={ox:d[2],oz:d[3]};u.cmdable=true;u.order=Object.assign({type:'follow',leader:p},u.slot);});
+    [[cm[0],'Wren',20,-17],[cm[1],'Tully',-20,-17],[cm[2],'Brick',0,-36]].forEach(d=>{const u=mk(d[0],d[1],d[2],d[3]);u.slot={ox:d[2],oz:d[3]};u.cmdable=true;u.order=Object.assign({type:'follow',leader:p},u.slot);});
   }else{
-    const L=mk('medium','Lt. Tully',0,0);L.isLead=true;L.maxhp*=1.6;L.hp=L.maxhp;L.order={type:'guard',x:L.pos.x,z:L.pos.z};G.lead=L;G.hadLead=true;
-    const b=mk('heavy','Brick',15,-13);b.slot={ox:15,oz:-13};b.order=Object.assign({type:'follow',leader:L},b.slot);
-    const w=mk('light','Wren',cmd?-28:0,cmd?-24:-27);
-    if(cmd){w.slot={ox:13,oz:-12};w.cmdable=true;w.order=Object.assign({type:'follow',leader:p},w.slot);}
-    else{w.slot={ox:0,oz:-27};w.order=Object.assign({type:'follow',leader:L},w.slot);}
+    const L=mk(cm[1],'Lt. Tully',0,0);L.isLead=true;L.maxhp*=1.6;L.hp=L.maxhp;L.order={type:'guard',x:L.pos.x,z:L.pos.z};G.lead=L;G.hadLead=true;
+    const b=mk(cm[2],'Brick',20,-17);b.slot={ox:20,oz:-17};b.order=Object.assign({type:'follow',leader:L},b.slot);
+    const w=mk(cm[0],'Wren',cmd?-38:0,cmd?-32:-36);
+    if(cmd){w.slot={ox:18,oz:-16};w.cmdable=true;w.order=Object.assign({type:'follow',leader:p},w.slot);}
+    else{w.slot={ox:0,oz:-36};w.order=Object.assign({type:'follow',leader:L},w.slot);}
   }
   G.sel=G.lance.filter(u=>u.cmdable);
 }
@@ -802,9 +809,10 @@ function applyLeadGoal(){
 }
 const foe=(cls,x,z,order,yaw)=>{const u=mech(cls,1,clamp(x,-475,475),clamp(z,-475,475),null,{yaw:yaw||Math.PI});u.order=order||{type:'guard',x:u.pos.x,z:u.pos.z,leash:190};return u;};
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+const PACKS=[['basin','Basin Campaign','Mixed objectives. A balanced lance fits best.'],['scout','Fast Movers','Scout pack: timed missions where speed beats armor.'],['assault','Heavy Metal','Assault pack: fortified targets where armor and firepower win.']];
 const hostilesLeft=f=>G.units.filter(u=>u.alive&&u.team===1&&(!f||f(u))).length;
 function padMark(x,z,r){const m=new T.Mesh(CYL,new T.MeshBasicMaterial({color:0x8ff0c0,transparent:true,opacity:.35,depthWrite:false}));m.scale.set(r,.3,r);m.position.set(x,.2,z);world.add(m);
-  const b=new T.Mesh(CYL,M.lamp);b.scale.set(.5,26,.5);b.position.set(x,13,z);world.add(b);}
+  const b=new T.Mesh(CYL,M.lamp);b.scale.set(.5,26,.5);b.position.set(x,13,z);world.add(b);return[m,b];}
 const MISSIONS=[
 {id:'strike',tag:'STRIKE · 3 PHASES',name:'Glass Ridge',brief:'Break the picket line, destroy the relay tower, generator and depot at the outpost, then fall back to the extraction point before the counterattack overruns you.',
   setup(){
@@ -906,13 +914,79 @@ const MISSIONS=[
     if(!best)return null;const st=best.units.find(u=>u.alive);
     return leadHunt(L,230,bd<150?{type:'attack',target:st}:{type:'move',x:best.x-40,z:best.z-70,label:'Advance on the next camp'});
   }
+},
+{id:'recon',pack:'scout',tag:'RECON · TIMED',name:'Eyes On',brief:'Scan five nav points across the basin before the clock runs out by holding within 28 m of each for four seconds. Heavy patrols roam the middle: outrun them. A Kestrel makes the time comfortably, a Bulwark barely, a Maul will not.',
+  setup(){
+    spawnLance(-420,-420,.8);this.left=165;this.scanning=null;
+    this.pts=[{x:80,z:-330},{x:380,z:-80},{x:260,z:300},{x:-60,z:380},{x:-300,z:120}].map(p=>Object.assign(p,{scan:0,done:false,mk:padMark(p.x,p.z,14)}));
+    turret(this.pts[1].x-10,this.pts[1].z+48);turret(this.pts[3].x+42,this.pts[3].z-26);
+    foe('heavy',0,0,{type:'patrol',pts:[{x:-140,z:140},{x:160,z:160},{x:160,z:-160},{x:-140,z:-140}],i:0});
+    foe('heavy',200,60,{type:'patrol',pts:[{x:300,z:120},{x:60,z:260},{x:-160,z:260}],i:0});
+    foe('medium',-80,-200,{type:'patrol',pts:[{x:-200,z:-200},{x:200,z:-230}],i:1});
+    scatter(32,(x,z,r)=>Math.hypot(x+420,z+420)<80||this.pts.some(p=>Math.hypot(x-p.x,z-p.z)<45));
+  },
+  update(dt){
+    this.left-=dt;const P=G.player;this.scanning=null;
+    for(const p of this.pts){if(p.done)continue;
+      if(Math.hypot(P.pos.x-p.x,P.pos.z-p.z)<28){p.scan+=dt;this.scanning=p;if(p.scan>=4){p.done=true;p.mk.forEach(m=>{m.visible=false;});say('Nav point scanned: '+this.pts.filter(q=>q.done).length+'/5');sfx('lock');}}
+      else p.scan=Math.max(0,p.scan-dt);}
+    if(this.pts.every(p=>p.done))end(true,'All five nav points scanned.');else if(this.left<=0)end(false,'Out of time.');
+  },
+  obj(){return'Scan nav points '+this.pts.filter(p=>p.done).length+'/5 · '+fmt(this.left)+(this.scanning?' · SCANNING '+Math.round(this.scanning.scan/4*100)+'%':'');},
+  navs(){return this.pts.filter(p=>!p.done);},
+  leadGoal(L){let b=null,bd=1e9;for(const p of this.pts){if(p.done)continue;const d=Math.hypot(p.x-L.pos.x,p.z-L.pos.z);if(d<bd){bd=d;b=p;}}return b?leadHunt(L,80,{type:'move',x:b.x+10,z:b.z,label:'Move to the next nav point'}):null;}
+},
+{id:'raid',pack:'scout',tag:'RAID · TIMED',name:'Hit and Fade',brief:'Burn four fuel depots, one toward each corner, inside four minutes. Each has a single turret. A heavy hunter lance starts chasing you fifteen seconds in: stay ahead of it instead of fighting it.',
+  setup(){
+    spawnLance(0,-20,.8);this.left=240;this.hunt=false;
+    this.deps=[[-330,310],[330,330],[340,-310],[-330,-320]].map((d,i)=>{turret(d[0]+(d[0]>0?-36:36),d[1]+(d[1]>0?-30:30));return struct('gen',1,d[0],d[1],'Fuel depot '+(i+1),150);});
+    scatter(32,(x,z,r)=>Math.hypot(x,z)<80||this.deps.some(d=>Math.hypot(x-d.pos.x,z-d.pos.z)<70));
+  },
+  update(dt){
+    this.left-=dt;
+    if(!this.hunt&&G.t>15){this.hunt=true;for(const d of[['heavy',-50,470],['heavy',50,470],['medium',0,440]]){const u=foe(d[0],d[1],d[2]);u.order={type:'attack',target:G.player};u.sensor=150;u.name='Hunter '+u.name;}say('Hunter lance inbound from the north. Keep moving.',6);sfx('warn');}
+    if(this.deps.every(d=>!d.alive))end(true,'All four depots are burning.');else if(this.left<=0)end(false,'Out of time.');
+  },
+  obj(){return'Destroy fuel depots '+this.deps.filter(d=>!d.alive).length+'/4 · '+fmt(this.left);},
+  navs(){return this.deps.filter(d=>d.alive).map(d=>({x:d.pos.x,z:d.pos.z}));},
+  leadGoal(L){let b=null,bd=1e9;for(const d of this.deps){if(!d.alive)continue;const q=d2(L,d);if(q<bd){bd=q;b=d;}}return b?leadHunt(L,95,{type:'attack',target:b}):null;}
+},
+{id:'breach',pack:'assault',tag:'SIEGE',name:'The Wall',brief:'A fortress sits on the north ridge behind an arc of six turrets, with two Mauls and two Bulwarks inside. Destroy both bunkers and the command tower. There is no clock: this one is about armor and firepower, and a scout lance will be cut apart.',
+  setup(){
+    spawnLance(0,-430,0);
+    this.objs=[struct('depot',1,-62,305,'West bunker',420),struct('depot',1,62,305,'East bunker',420),struct('tower',1,0,355,'Command tower',320)];
+    for(let i=0;i<6;i++){const a=-1.15+i*.46;turret(Math.sin(a)*155,275-Math.cos(a)*155);}
+    foe('heavy',-45,250);foe('heavy',45,250);foe('medium',-150,305);foe('medium',150,305);
+    scatter(32,(x,z,r)=>Math.hypot(x,z+430)<80||Math.hypot(x,z-280)<190);
+  },
+  update(){if(this.objs.every(o=>!o.alive))end(true,'The fortress has fallen.');},
+  obj(){return'Destroy the fortress '+this.objs.filter(o=>!o.alive).length+'/3 · turrets standing '+hostilesLeft(u=>u.kind==='turret');},
+  leadGoal(L){const o=this.objs.find(o=>o.alive);return leadHunt(L,260,o?{type:'attack',target:o}:null);}
+},
+{id:'anvil',pack:'assault',tag:'SLUGFEST · 3 WAVES',name:'Anvil',brief:'An armored column is marching on the forward base: three waves of Mauls straight down the valley. There is nowhere to run and nothing to outflank. Stand in front of the base and out-slug them.',
+  setup(){
+    this.base=struct('beacon',0,0,-270,'Forward base',750);spawnLance(0,-205,0);this.wave=0;this.cur=[];this.all=[];this.next=5;
+    this.waves=[['heavy','heavy'],['heavy','heavy','medium'],['heavy','heavy','heavy']];
+    scatter(26,(x,z,r)=>Math.abs(x)<75||Math.hypot(x,z+240)<95);
+  },
+  update(dt){
+    this.next-=dt;
+    if(this.wave>0&&this.wave<3&&this.cur.every(u=>!u.alive)&&this.next>8)this.next=8;
+    if(this.next<=0&&this.wave<3){this.cur=this.waves[this.wave].map((c,i)=>{const u=foe(c,(i-1)*60,458);u.order={type:'attack',target:this.base};u.sensor=190;this.all.push(u);return u;});
+      this.wave++;this.next=80;say('Column wave '+this.wave+' of 3 on the valley road',5);sfx('warn');}
+    if(!this.base.alive)end(false,'The forward base was destroyed.');
+    else if(this.wave===3&&this.all.every(u=>!u.alive))end(true,'The column is scrap.');
+  },
+  obj(){return'Stop the column: wave '+this.wave+'/3 · '+this.all.filter(u=>u.alive).length+' hostiles left';},
+  leadGoal(L){return leadHunt(L,330,{type:'move',x:0,z:-165,label:'Hold in front of the base'},0,-270);}
 }];
+MISSIONS.forEach(m=>{m.pack=m.pack||'basin';});MISSIONS[0].navs=function(){return this.phase===2?[this.lz]:[];};
 function end(win,text){if(G.result)return;G.result={win,text};G.endT=2.6;say(win?'MISSION COMPLETE':'MISSION FAILED',6);}
 function startMission(m){
   initAudio();
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}).catch(()=>{});}catch(e){}
   world.clear();const sv0=loadSave();UPL=Object.assign({},sv0.up);
-  Object.assign(G,{state:'play',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],marks:[],paused:false,flash:0,pt:null,lock:0,endT:0,result:null,mission:m,zoom:230,career:sv0.mode!=='free',cmd:sv0.mode!=='free'?rankOf(sv0.merit||0):2,comp:{t:0,ok:0,tdmg:0},lead:null,hadLead:false,orderText:'',orderMark:null,leadT:0,inPos:true,
+  Object.assign(G,{state:'play',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],marks:[],paused:false,flash:0,pt:null,lock:0,endT:0,result:null,mission:m,zoom:230,load:{chassis:CLS[sv0.chassis]?sv0.chassis:'medium',comp:COMP[sv0.comp]?sv0.comp:'balanced'},career:sv0.mode!=='free',cmd:sv0.mode!=='free'?rankOf(sv0.merit||0):2,comp:{t:0,ok:0,tdmg:0},lead:null,hadLead:false,orderText:'',orderMark:null,leadT:0,inPos:true,
     stats:{shots:0,hits:0,dealt:0,taken:0,kills:0,pk:0}});
   m.setup();
   $('menu').classList.add('hide');$('top').classList.remove('hide');$('bPause').classList.remove('on');
@@ -922,16 +996,20 @@ function startMission(m){
 /* ---------- menus ---------- */
 function loadSave(){try{return JSON.parse(localStorage.getItem('ironlance.v1'))||{};}catch(e){return{};}}
 function storeSave(s){try{localStorage.setItem('ironlance.v1',JSON.stringify(s));}catch(e){}}
-const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v1.5 career</div>';
+const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v1.6 mission packs</div>';
 function showMenu(){
   G.state='menu';$('top').classList.add('hide');$('fire').classList.add('hide');$('cmd').classList.add('hide');$('menu').classList.remove('hide');
   const sv=loadSave();
   $('menuIn').innerHTML='<h1>IRON LANCE</h1><div class="sub">Pilot one mech from the cockpit. Earn the rank to command the lance from the map.</div>'+
     (()=>{const mer=sv.merit||0,rk=rankOf(mer),free=sv.mode==='free';return'<div class="rank"><b>'+(free?'Free play':'Rank: '+RANKS[rk][0])+'</b> · '+(free?'Full lance command, no merit earned.':RANKS[rk][2]+' Merit '+mer+(rk<2?' / '+RANKS[rk+1][1]+' for '+RANKS[rk+1][0]:''))+
-      ' <label>Mode <select id="pMode"><option value="career">Career</option><option value="free">Free play</option></select></label></div>';})()+'<div class="cards">'+
-    MISSIONS.map((m,i)=>'<div class="card"><div class="tag">'+m.tag+'</div><h2>'+m.name+'</h2><p>'+m.brief+'</p><div class="best">'+
-      (sv[m.id]?'Completed, best time '+fmt(sv[m.id].best):'Not yet completed')+'</div><button data-i="'+i+'">Launch</button></div>').join('')+
-    '</div><div class="shop"><h2>Refit bay · '+(sv.cr||0)+' credits</h2><div class="cards">'+
+      ' <label>Mode <select id="pMode"><option value="career">Career</option><option value="free">Free play</option></select></label></div>';})()+
+    '<div class="rank"><b>Hangar</b> · <label>Your mech <select id="pCh"><option value="light">Kestrel (scout)</option><option value="medium">Bulwark (all-round)</option><option value="heavy">Maul (assault)</option></select></label>'+
+    '<label> Lance <select id="pComp"><option value="balanced">Balanced: Kestrel, Bulwark, Maul</option><option value="scout">Scout: three Kestrels</option><option value="assault">Assault: three Mauls</option></select></label>'+
+    '<table class="spec"><tr><td>Kestrel</td><td>90 kph · armor 125 · pulse laser, light cannon, no missiles · long-range radar</td></tr><tr><td>Bulwark</td><td>65 kph · armor 210 · laser, autocannon, 4-missile salvos</td></tr><tr><td>Maul</td><td>45 kph · armor 320 · heavy laser, heavy cannon, 6-missile salvos</td></tr></table></div>'+
+    PACKS.map(pk=>'<h2 class="pk">'+pk[1]+' <span>'+pk[2]+'</span></h2><div class="cards">'+
+    MISSIONS.map((m,i)=>m.pack!==pk[0]?'':'<div class="card"><div class="tag">'+m.tag+'</div><h2>'+m.name+'</h2><p>'+m.brief+'</p><div class="best">'+
+      (sv[m.id]?'Completed, best time '+fmt(sv[m.id].best):'Not yet completed')+'</div><button data-i="'+i+'">Launch</button></div>').join('')+'</div>').join('')+
+    '<div class="shop"><h2>Refit bay · '+(sv.cr||0)+' credits</h2><div class="cards">'+
     UPG.map(u=>{const lv=(sv.up&&sv.up[u[0]])||0;return'<div class="card sm"><b>'+u[1]+'</b> · Lv '+lv+'/3<p>'+u[2]+' per level</p><button data-up="'+u[0]+'"'+(lv>=3||(sv.cr||0)<COST[lv]?' disabled':'')+'>'+(lv>=3?'Maxed':'Buy · '+COST[lv]+' cr')+'</button></div>';}).join('')+
     '</div><div class="sub" style="margin:6px 0 0">Win missions and destroy enemies to earn salvage credits.</div></div><div class="help"><b>Cockpit, touch:</b> left thumb drives (up/down throttle, left/right turns the legs). Drag on the right to twist the torso and aim. Hold LAS, AC or MSL to fire. Missiles need a lock: keep the reticle on a target until the ring closes.<br>'+
     '<b>Tilt:</b> tap TILT in a mission, then lean the phone forward to walk and roll it like a wheel to turn, which leaves both thumbs for aiming and weapons. Needs an https page on a phone.<br>'+
@@ -948,6 +1026,8 @@ function showMenu(){
   $('pSnd').value=SND.theme;$('pVol').value=SND.vol;
   $('pSnd').addEventListener('change',e=>{SND.theme=e.target.value;saveSnd();});$('pVol').addEventListener('input',e=>{SND.vol=+e.target.value;saveSnd();});
   $('pTest').addEventListener('click',()=>{initAudio();sfx('laser');setTimeout(()=>sfx('cannon'),350);setTimeout(()=>sfx('missile'),750);setTimeout(()=>sfx('boom'),1500);});
+  $('pCh').value=CLS[sv.chassis]?sv.chassis:'medium';$('pComp').value=COMP[sv.comp]?sv.comp:'balanced';
+  $('pCh').addEventListener('change',e=>{const s2=loadSave();s2.chassis=e.target.value;storeSave(s2);});$('pComp').addEventListener('change',e=>{const s2=loadSave();s2.comp=e.target.value;storeSave(s2);});
   $('pMode').value=sv.mode==='free'?'free':'career';$('pMode').addEventListener('change',e=>{const s2=loadSave();s2.mode=e.target.value;storeSave(s2);showMenu();});
   $('pGfx').value=GFX.hi?'high':'low';$('pGfx').addEventListener('change',e=>{GFX.hi=e.target.value==='high';try{localStorage.setItem('ironlance.gfx',GFX.hi?'high':'low');}catch(_){}sun.castShadow=GFX.hi;resize();});
   const pA=$('pA'),pB=$('pB'),pP=$('pPat'),drawPrev=()=>{const g=$('pPrev').getContext('2d'),t=patCanvas(PAINT.pat,44,PAINT.a);g.drawImage(t,0,0);g.drawImage(t,44,0);g.drawImage(patCanvas(PAINT.pat,44,PAINT.b),88,0);};
@@ -1070,15 +1150,18 @@ function drawHUD(){
     // torso twist tape
     hx.fillStyle='rgba(0,0,0,.4)';hx.fillRect(cx-70,H*.03,140,6);hx.fillStyle='#8ff0c0';hx.fillRect(cx-2-p.twist/1.9*68,H*.03-3,4,12);
     // radar
-    const R=clamp(H*.13,42,74),rx=cx,ry=H-R-8,a=p.yaw+p.twist,f={x:Math.sin(a),z:Math.cos(a)};
+    const R=clamp(H*.13,42,74),rx=cx,ry=H-R-8,a=p.yaw+p.twist,f={x:Math.sin(a),z:Math.cos(a)},RR=p.cls.radar;
     hx.fillStyle='rgba(8,20,16,.85)';hx.beginPath();hx.arc(rx,ry,R,0,7);hx.fill();hx.strokeStyle='#3d7a63';hx.lineWidth=1;hx.stroke();
     hx.beginPath();hx.arc(rx,ry,R*.5,0,7);hx.moveTo(rx,ry-R);hx.lineTo(rx,ry+R);hx.moveTo(rx-R,ry);hx.lineTo(rx+R,ry);hx.stroke();
     for(const u of G.units){
       if(!u.alive||u===p)continue;
-      const dx=u.pos.x-p.pos.x,dz=u.pos.z-p.pos.z;let bx=(dx*-f.z+dz*f.x)/330,by=(dx*f.x+dz*f.z)/330;const l=Math.hypot(bx,by);if(l>1){bx/=l;by/=l;}
+      const dx=u.pos.x-p.pos.x,dz=u.pos.z-p.pos.z;let bx=(dx*-f.z+dz*f.x)/RR,by=(dx*f.x+dz*f.z)/RR;const l=Math.hypot(bx,by);if(l>1){bx/=l;by/=l;}
       hx.fillStyle=u.team?(u===G.pt?'#ffd36b':'#ff5a3c'):(u===G.lead?'#ffffff':u.kind==='mech'?'#6fb7ff':'#8ff0c0');
       const s=u.kind==='struct'?5:u.kind==='mech'?4:3;hx.fillRect(rx+bx*R*.94-s/2,ry-by*R*.94-s/2,s,s);
     }
+    if(G.mission.navs)for(const n of G.mission.navs()){const dx=n.x-p.pos.x,dz=n.z-p.pos.z;let bx=(dx*-f.z+dz*f.x)/RR,by=(dx*f.x+dz*f.z)/RR;const l=Math.hypot(bx,by);if(l>1){bx/=l;by/=l;}
+      hx.strokeStyle='#8ff0c0';hx.lineWidth=2;hx.strokeRect(rx+bx*R*.94-4,ry-by*R*.94-4,8,8);
+      const q=proj(n.x,18,n.z);if(q){hx.fillStyle='#8ff0c0';hx.textAlign='center';hx.fillText('NAV '+Math.round(Math.hypot(dx,dz))+'m',q.x,q.y);}}
     hx.fillStyle='#8ff0c0';hx.beginPath();hx.moveTo(rx,ry-5);hx.lineTo(rx+4,ry+4);hx.lineTo(rx-4,ry+4);hx.fill();
     // gauges
     const gw=clamp(W*.16,90,170),gy=H-R*1.1;
@@ -1111,6 +1194,7 @@ function drawHUD(){
       bar(q.x-w/2,q.y-4,w,6,u.hp/u.maxhp,u.team?'#ff7a5c':hpCol(u.hp/u.maxhp));
       hx.textAlign='center';hx.fillStyle=u.team?'#ffb8a6':(u.isPlayer?'#8ff0c0':'#cfe4ff');hx.fillText(u.isPlayer?'YOU':u.name,q.x,q.y-fs*.9);
     }
+    if(G.mission.navs)for(const n of G.mission.navs()){const q=proj(n.x,1,n.z);if(q){hx.strokeStyle='#8ff0c0';hx.lineWidth=2;hx.strokeRect(q.x-9,q.y-9,18,18);hx.fillStyle='#8ff0c0';hx.textAlign='center';hx.fillText('NAV',q.x,q.y-18);}}
     for(const m of G.marks){const q=proj(m.x,1,m.z);if(q){hx.strokeStyle=m.c;hx.lineWidth=2;hx.beginPath();hx.arc(q.x,q.y,10+(1.2-m.t)*22,0,7);hx.stroke();}}
   }
   // shared: objective + messages
@@ -1126,7 +1210,7 @@ function drawHUD(){
 let uiT=0;
 function updateButtons(){
   const p=G.player;if(!p||G.view!=='cockpit')return;
-  document.querySelectorAll('#fire button').forEach(b=>{const k=b.dataset.w,w=WEP[k];
+  document.querySelectorAll('#fire button').forEach(b=>{const k=b.dataset.w,w=p.cls.wep[k];b.style.display=w?'':'none';if(!w)return;
     b.innerHTML=w.tag+'<br>'+(w.ammo===Infinity?(p.cd[k]>0?'···':'RDY'):p.ammo[k]+(k==='missile'?(G.lock>=1?' LOCK':''):''));
     b.style.opacity=canFire(p,k)?1:.55;});
 }
