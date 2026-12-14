@@ -73,7 +73,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 'use strict';
-const BUILD='MECH-20261214-2329Z', BUILT='2026-12-14 23:29:35';
+const BUILD='MECH-20261214-2334Z', BUILT='2026-12-14 23:34:29';
 const T=THREE, $=id=>document.getElementById(id);
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -219,29 +219,89 @@ let UPL={};
 const UPG=[['armor','Armor plating','+15% armor on your mech'],['sinks','Heat sinks','+15% cooling on your mech'],['laser','Laser focus','+10% laser damage'],['cannon','Cannon loader','+10% autocannon damage'],['missile','Missile bins','+4 missile salvos'],['lance','Lance armor','+10% armor on lancemates']];
 const COST=[200,400,700];
 /* ---------- unit builders ---------- */
-function buildMech(s,A,B){
-  const g=new T.Group(),legs=[];
+/* mech geometry: parts are shaped (tapered hulls, cylinders, spheres), then merged per material so each mech stays a few draw calls */
+function P(list,geo,key,x,y,z,rx,ry,rz){list.push({geo,key,m:new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx||0,ry||0,rz||0)),new T.Vector3(1,1,1))});}
+function tbox(w,h,d,o){
+  o=o||{};const g=new T.BoxGeometry(w,h,d).toNonIndexed(),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const top=p.getY(i)>0,sx=top?(o.tx===undefined?1:o.tx):(o.bx===undefined?1:o.bx),sz=top?(o.tz===undefined?1:o.tz):(o.bz===undefined?1:o.bz);
+    p.setX(i,p.getX(i)*sx);p.setZ(i,p.getZ(i)*sz+(top?(o.tdz||0):(o.bdz||0)));}
+  g.computeVertexNormals();return g;
+}
+const gc=(r1,r2,h,n)=>new T.CylinderGeometry(r1,r2,h,n||14).toNonIndexed();
+const gs=r=>new T.SphereGeometry(r,14,10).toNonIndexed();
+function mergeParts(list,s){
+  const by={},S=new T.Matrix4().makeScale(s,s,s);
+  for(const p of list){p.geo.applyMatrix4(p.m);p.geo.applyMatrix4(S);(by[p.key]=by[p.key]||[]).push(p.geo);}
+  return Object.keys(by).map(key=>{
+    let n=0;for(const g of by[key])n+=g.attributes.position.count;
+    const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2);let o=0;
+    for(const g of by[key]){pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);uv.set(g.attributes.uv.array,o*2);o+=g.attributes.position.count;g.dispose();}
+    const G2=new T.BufferGeometry();G2.setAttribute('position',new T.BufferAttribute(pos,3));G2.setAttribute('normal',new T.BufferAttribute(nor,3));G2.setAttribute('uv',new T.BufferAttribute(uv,2));
+    return{key,geo:G2};
+  });
+}
+const MG={};
+function mechGeo(s){
+  if(MG[s])return MG[s];
+  const R=Math.PI/2,hip=[],shin=[],base=[],tor=[];
+  // upper leg, origin at the hip joint
+  P(hip,gs(1.0),'D',0,0,0);
+  P(hip,tbox(1.8,3.1,2.3,{bx:.78,bz:.72}),'B',0,-1.5,.25);
+  P(hip,tbox(2.0,1.9,.5,{tx:.85,bx:.8}),'A',0,-1.2,1.45,-.08);
+  P(hip,tbox(.4,1.9,1.9,{bz:.75}),'A',1.0,-1.2,.25);P(hip,tbox(.4,1.9,1.9,{bz:.75}),'A',-1.0,-1.2,.25);
+  P(hip,gc(.9,.9,2.1),'D',0,-2.95,.35,0,0,R);
+  P(hip,tbox(1.5,1.2,.6,{tx:.7,bx:.7}),'A',0,-2.95,1.25);
+  // lower leg, origin at the knee
+  P(shin,tbox(1.7,2.7,2.0,{tx:.72,tz:.7}),'A',0,-1.35,-.2);
+  P(shin,tbox(1.3,2.1,.45,{tx:.8,bx:.9}),'B',0,-1.25,.95,.06);
+  P(shin,gc(.17,.17,2.4,8),'M',0,-1.2,-1.35,.12);P(shin,gc(.3,.3,1.1,8),'D',0,-1.7,-1.4,.12);
+  P(shin,gc(.62,.62,2.0),'D',0,-2.3,0,0,0,R);
+  P(shin,tbox(2.3,.85,3.9,{tx:.78,tz:.72}),'B',0,-2.5,.55);
+  P(shin,tbox(.85,.5,1.3,{tz:.6}),'D',.62,-2.68,2.75);P(shin,tbox(.85,.5,1.3,{tz:.6}),'D',-.62,-2.68,2.75);
+  P(shin,tbox(1.3,.6,1.1,{tz:.6}),'D',0,-2.63,-1.6);
+  // pelvis
+  P(base,tbox(4.4,1.6,2.7,{bx:.62,bz:.8}),'B',0,6.0,0);
+  P(base,gc(.55,.55,5.4,10),'D',0,5.9,0,0,0,R);
+  P(base,tbox(1.5,1.5,.5,{bx:.6}),'A',0,5.8,1.4);
+  P(base,tbox(.45,1.7,2.3,{bz:.7}),'A',2.95,5.7,.1);P(base,tbox(.45,1.7,2.3,{bz:.7}),'A',-2.95,5.7,.1);
+  P(base,gc(1.45,1.6,.8,16),'D',0,7.05,0);
+  // torso, origin at the waist ring
+  P(tor,tbox(3.9,1.7,3.0,{bx:.78,bz:.8}),'B',0,.85,0);
+  P(tor,tbox(5.6,2.7,3.9,{tx:.8,tz:.72}),'A',0,3.0,.05);
+  P(tor,tbox(3.3,1.7,1.7,{tx:.7,tz:.45,bz:.7}),'A',0,2.4,2.35);
+  P(tor,tbox(2.3,1.0,1.3,{tx:.7,tz:.5,tdz:-.3}),'G',0,3.55,1.7);
+  P(tor,tbox(.16,1.05,1.35,{tz:.5,tdz:-.3}),'D',0,3.57,1.72);
+  P(tor,tbox(2.7,.2,1.5),'B',0,4.14,1.35);
+  P(tor,gs(.32),'L',0,1.85,3.1);
+  P(tor,tbox(3.7,2.5,1.5,{tx:.8,tz:.7}),'D',0,2.9,-2.4);
+  for(let i=0;i<5;i++)P(tor,tbox(3.2,.12,.7),'M',0,2.0+i*.38,-3.2);
+  P(tor,gc(.36,.42,1.7,10),'D',1.15,4.6,-2.5,-.2);P(tor,gc(.36,.42,1.7,10),'D',-1.15,4.6,-2.5,-.2);
   for(const sx of[-1,1]){
-    const hip=new T.Group();hip.position.set(sx*1.9*s,5.25*s,0);
-    box(hip,1.6,2.9,2.1,B,0,-1.3,.25,s);box(hip,1.9,1.1,2.4,A,0,-.3,.25,s);
-    cylR(hip,.8,1.9,M.dark,0,-2.7,.3,'x',s);
-    const shin=new T.Group();shin.position.set(0,-2.7*s,.3*s);hip.add(shin);
-    box(shin,1.25,2.5,1.5,A,0,-1.2,-.3,s);box(shin,.5,2,.5,M.dark,0,-1.1,-1.15,s);
-    box(shin,2.1,.75,3.6,B,0,-2.17,.45,s);box(shin,2.3,.4,1.1,M.dark,0,-2.3,2.1,s);
+    P(tor,gs(1.2),'D',sx*3.5,3.3,0);
+    P(tor,tbox(2.4,1.7,3.2,{tx:.55,tz:.75}),'B',sx*4.15,4.05,0,0,0,-sx*.28);
+    P(tor,tbox(1.3,2.0,1.5,{bx:.85}),'B',sx*4.1,1.9,0);
+    P(tor,gc(.7,.7,1.6,12),'D',sx*4.1,.9,0,0,0,R);
+    P(tor,tbox(1.6,1.7,4.4,{tx:.85}),'A',sx*4.1,.75,1.5);
+  }
+  P(tor,gc(.45,.45,3.4,12),'D',4.1,.8,4.9,R);P(tor,gc(.6,.6,.7,12),'D',4.1,.8,6.4,R);P(tor,gc(.25,.25,2,8),'M',4.1,1.5,4.2,R);
+  for(const dx of[-.36,.36]){P(tor,gc(.26,.26,3.0,10),'D',-4.1+dx,.95,4.8,R);P(tor,gc(.34,.34,.35,10),'M',-4.1+dx,.95,6.2,R);}
+  P(tor,gc(.2,.2,2.4,8),'D',-4.1,.3,4.4,R);
+  P(tor,tbox(1.2,.8,1.4),'D',1.7,4.45,-.4);
+  P(tor,tbox(2.6,1.6,2.8,{tx:.9}),'B',1.7,5.3,-.4,-.12);
+  for(const dx of[-.75,0,.75])for(const dy of[-.38,.38])P(tor,gc(.3,.3,.3,10),'D',1.7+dx,5.47+dy,1.02,R-.12);
+  P(tor,gc(.06,.06,3.2,6),'D',-2.1,5.8,-1.4);P(tor,gs(.2),'D',-2.1,7.4,-1.4);P(tor,gc(.7,.5,.25,12),'M',-1.9,4.5,-.6);
+  return MG[s]={hip:mergeParts(hip,s),shin:mergeParts(shin,s),base:mergeParts(base,s),tor:mergeParts(tor,s)};
+}
+function buildMech(s,A,B){
+  const geo=mechGeo(s),mats={A,B,D:M.dark,G:M.glass,L:M.lamp,M:M.metal},g=new T.Group(),legs=[];
+  const fill=(par,parts)=>{for(const p of parts){const m=new T.Mesh(p.geo,mats[p.key]);m.castShadow=m.receiveShadow=true;par.add(m);}};
+  fill(g,geo.base);
+  for(const sx of[-1,1]){
+    const hip=new T.Group();hip.position.set(sx*2.05*s,5.9*s,0);fill(hip,geo.hip);
+    const shin=new T.Group();shin.position.set(0,-2.95*s,.35*s);fill(shin,geo.shin);hip.add(shin);
     g.add(hip);legs.push({hip,shin});
   }
-  box(g,4.8,1.3,2.7,B,0,5.5,0,s);cylR(g,1.35,.9,M.dark,0,6.45,0,'y',s);
-  const t=new T.Group();t.position.y=6.7*s;g.add(t);
-  box(t,4.6,2.2,3.6,A,0,1.3,0,s);box(t,5.6,1.7,3.3,A,0,3.0,-.25,s);
-  box(t,2.5,1.15,1.5,M.glass,0,2.45,1.45,s);box(t,2.9,.45,1.8,B,0,3.2,1.35,s);box(t,.3,1.15,1.6,B,0,2.45,1.45,s);
-  box(t,3.2,1.7,1.1,M.dark,0,1.9,-2.2,s);box(t,1,.5,.5,M.dark,-1,3.1,-2.3,s);box(t,1,.5,.5,M.dark,1,3.1,-2.3,s);
-  for(const sx of[-1,1]){
-    box(t,1.8,1.9,2.6,B,sx*3.5,2.9,-.1,s);cylR(t,.6,.7,M.dark,sx*2.75,2.4,0,'x',s);
-    box(t,1.15,1.35,3.4,A,sx*3.6,1.35,.8,s);cylR(t,.32,2.8,M.dark,sx*3.6,1.5,3.7,'z',s);cylR(t,.2,2.2,M.dark,sx*3.6,.95,3.4,'z',s);
-  }
-  box(t,2.3,1.35,2.1,B,1.35,4.5,-.6,s);
-  for(const dx of[-.6,0,.6])for(const dy of[-.33,.33])box(t,.42,.42,.2,M.dark,1.35+dx,4.5+dy,.5,s);
-  box(t,.12,2.8,.12,M.dark,-2,5.2,-1.2,s);
+  const t=new T.Group();t.position.y=7.4*s;fill(t,geo.tor);g.add(t);
   return{g,torso:t,legs};
 }
 function addUnit(o){
@@ -256,7 +316,7 @@ function mech(cls,team,x,z,name,opt){
   const A=team?M.red:(isP?M.you:M.blue),B=team?M.redD:(isP?M.youD:M.blueD);
   const m=buildMech(c.s,A,B);
   return addUnit(Object.assign({kind:'mech',cls:c,team,x,z,name:name||c.label,mesh:m.g,parts:m,maxhp:c.armor*(isP?1.4*(1+.15*(UPL.armor||0)):(team?1:1+.1*(UPL.lance||0))),
-    r:c.r,h:8.1*c.s,eye:9.2*c.s,hc:5.8*c.s,hitR:5*c.s,armed:true,weps:['laser','missile','cannon']},opt||{}));
+    r:c.r,h:8.15*c.s,eye:10.6*c.s,hc:6.2*c.s,hitR:5.4*c.s,armed:true,weps:['laser','missile','cannon']},opt||{}));
 }
 function turret(x,z){
   const g=new T.Group();cyl(g,3.4,3,M.dark,0,1.5,0);box(g,3.6,2.2,3.6,M.red,0,4.1,0);box(g,.7,.7,5,M.redD,1,4.2,3);box(g,.7,.7,5,M.redD,-1,4.2,3);
@@ -743,7 +803,7 @@ function startMission(m){
 /* ---------- menus ---------- */
 function loadSave(){try{return JSON.parse(localStorage.getItem('ironlance.v1'))||{};}catch(e){return{};}}
 function storeSave(s){try{localStorage.setItem('ironlance.v1',JSON.stringify(s));}catch(e){}}
-const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v1.2 squad command</div>';
+const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v1.3 squad command</div>';
 function showMenu(){
   G.state='menu';$('top').classList.add('hide');$('fire').classList.add('hide');$('cmd').classList.add('hide');$('menu').classList.remove('hide');
   const sv=loadSave();
@@ -805,7 +865,7 @@ function update(dt){
     u.mesh.position.x=u.pos.x;u.mesh.position.z=u.pos.z;u.mesh.rotation.y=u.yaw;
     if(u.kind==='mech'){
       u.parts.torso.rotation.y=u.twist;u.phase+=u.spd*dt*.33/u.cls.s;
-      const am=Math.min(1,Math.abs(u.spd)/6),L=u.parts.legs;for(let i=0;i<2;i++){const ph=u.phase+i*Math.PI;L[i].hip.rotation.x=-Math.sin(ph)*.5*am;L[i].shin.rotation.x=Math.max(0,Math.cos(ph))*.75*am;}u.parts.torso.position.y=(6.7+Math.abs(Math.cos(u.phase))*.12*am)*u.cls.s;
+      const am=Math.min(1,Math.abs(u.spd)/6),L=u.parts.legs;for(let i=0;i<2;i++){const ph=u.phase+i*Math.PI;L[i].hip.rotation.x=-Math.sin(ph)*.5*am;L[i].shin.rotation.x=Math.max(0,Math.cos(ph))*.75*am;}u.parts.torso.position.y=(7.4+Math.abs(Math.cos(u.phase))*.12*am)*u.cls.s;
     }
   }
   for(const u of G.units){
