@@ -80,7 +80,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 'use strict';
-const BUILD='MECH-20261215-0308Z', BUILT='2026-12-15 03:08:53';
+const BUILD='MECH-20261215-1128Z', BUILT='2026-12-15 11:28:34';
 const T=THREE, $=id=>document.getElementById(id);
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -222,8 +222,45 @@ const G={state:'menu',view:'cockpit',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],
   paused:false,stats:null,flash:0,pt:null,lock:0,endT:0,result:null,cx:0,cz:0,zoom:230,marks:[]};
 
 /* ---------- terrain: smooth hills that block movement lines, shots and sight ---------- */
-G.hills=[];
+G.hills=[];G.walls=[];G.keys={};
 const WL=-2,DROP=7;
+const WALLM=new T.MeshStandardMaterial({color:0x8e9089,roughness:.95,metalness:.05});
+const BLDM=(function(){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#7c7f7a';g.fillRect(0,0,128,128);g.fillStyle='#6a6d69';g.fillRect(0,0,128,6);g.fillRect(0,120,128,8);
+  for(let y=0;y<4;y++)for(let x=0;x<5;x++){g.fillStyle=rand()<.22?'#e8c66a':'#27303a';g.fillRect(10+x*23,14+y*26,15,17);}
+  const tx=new T.CanvasTexture(c);if(T.SRGBColorSpace)tx.colorSpace=T.SRGBColorSpace;return new T.MeshStandardMaterial({map:tx,roughness:.9});})();
+const GATEM={red:new T.MeshStandardMaterial({color:0xb02a22,emissive:0x661410,roughness:.6}),blue:new T.MeshStandardMaterial({color:0x2a5ab0,emissive:0x102a66,roughness:.6})};
+function addWall(xa,za,xb,zb,h,opt){
+  const w=Object.assign({x0:Math.min(xa,xb),x1:Math.max(xa,xb),z0:Math.min(za,zb),z1:Math.max(za,zb),h:h||12,open:false},opt||{});
+  const m=new T.Mesh(BOX,w.bld?BLDM:w.gate?GATEM[w.gate]:WALLM);m.scale.set(w.x1-w.x0,w.h+2,w.z1-w.z0);m.position.set((w.x0+w.x1)/2,w.h/2-1,(w.z0+w.z1)/2);m.castShadow=m.receiveShadow=true;world.add(m);
+  w.mesh=m;G.walls.push(w);return w;
+}
+function segRect(ax,az,bx,bz,w,e){
+  let t0=0,t1=1;const dx=bx-ax,dz=bz-az;
+  for(let k=0;k<2;k++){const o=k?az:ax,d=k?dz:dx,lo=(k?w.z0:w.x0)-e,hi=(k?w.z1:w.x1)+e;
+    if(Math.abs(d)<1e-9){if(o<lo||o>hi)return false;}
+    else{let ta=(lo-o)/d,tb=(hi-o)/d;if(ta>tb){const q=ta;ta=tb;tb=q;}if(ta>t0)t0=ta;if(tb<t1)t1=tb;if(t0>t1)return false;}}
+  return true;
+}
+/* walls are few, so a visibility graph over their corners is cheap: returns the corner waypoints between a unit and its goal */
+function findPath(u,gx,gz){
+  const ws=G.walls.filter(w=>!w.open&&(u.alt||0)<=w.h),m=u.r+4,e=u.r*.7,N=[[u.pos.x,u.pos.z],[gx,gz]];
+  for(const w of ws)for(const c of[[w.x0-m,w.z0-m],[w.x1+m,w.z0-m],[w.x0-m,w.z1+m],[w.x1+m,w.z1+m]])if(!ws.some(v=>c[0]>v.x0-e&&c[0]<v.x1+e&&c[1]>v.z0-e&&c[1]<v.z1+e)&&Math.abs(c[0])<485&&Math.abs(c[1])<485)N.push(c);
+  const n=N.length,clear=(a,b)=>{const ee=(a<2||b<2)?Math.min(e,1.5):e;for(const w of ws)if(segRect(N[a][0],N[a][1],N[b][0],N[b][1],w,ee))return false;return true;};
+  const dist=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Array(n).fill(false);dist[0]=0;
+  for(;;){let c=-1,bd=Infinity;for(let i=0;i<n;i++)if(!done[i]&&dist[i]<bd){bd=dist[i];c=i;}
+    if(c<0||c===1)break;done[c]=true;
+    for(let i=1;i<n;i++){if(done[i])continue;const d=bd+Math.hypot(N[i][0]-N[c][0],N[i][1]-N[c][1]);if(d<dist[i]&&clear(c,i)){dist[i]=d;prev[i]=c;}}}
+  if(dist[1]===Infinity)return null;
+  const out=[];for(let c=prev[1];c>0;c=prev[c])out.unshift(N[c]);return out;
+}
+function inWall(x,z,m){for(const w of G.walls)if(x>w.x0-m&&x<w.x1+m&&z>w.z0-m&&z<w.z1+m)return w;return null;}
+function rayBox(o,d,w){
+  let t0=0,t1=Infinity;
+  for(let a=0;a<3;a++){const oo=a===0?o.x:a===1?o.y:o.z,dd=a===0?d.x:a===1?d.y:d.z,lo=a===0?w.x0:a===1?-2:w.z0,hi=a===0?w.x1:a===1?w.h:w.z1;
+    if(Math.abs(dd)<1e-9){if(oo<lo||oo>hi)return Infinity;}
+    else{let ta=(lo-oo)/dd,tb=(hi-oo)/dd;if(ta>tb){const q=ta;ta=tb;tb=q;}if(ta>t0)t0=ta;if(tb<t1)t1=tb;if(t0>t1)return Infinity;}}
+  return t0;
+}
 const ENVS={
   temperate:{name:'Temperate basin',g:1,cool:1,range:1,msl:1,basins:'river',water:0x2f6f8f,top:0x2a5fae,hor:0xb9c3c9,fog:[160,760],sun:[0xfff0d2,2.7],hemi:[0xd6e4f2,0x6a6050,2.3],mtn:[0x8f9ba6,0x9aa6b0,0x848f9b],rock:[0x77705f,0x69635a,0x827a68],note:'Standard gravity. Rivers slow you and cool you.'},
   snow:{name:'Frostline',g:1,cool:1.4,range:1,msl:1,basins:'none',water:0,hillH:1.25,top:0x5f86b8,hor:0xdfe6ec,fog:[90,560],sun:[0xf4f6ff,2.3],hemi:[0xe8f0fa,0x8a94a2,2.6],mtn:[0xcfd8e0,0xdbe2e8,0xc2ccd6],rock:[0x9aa2aa,0x858d96,0xb4bcc4],note:'Cooling +40%, short visibility, taller hills.'},
@@ -251,7 +288,7 @@ const spdMul=u=>(u.buffH>G.t?1.4:1)*(u.wade?.72:1);
 function hgt(x,z){let h=0;const H=G.hills;for(let i=0;i<H.length;i++){const a=H[i],dx=x-a.x,dz=z-a.z,d2=dx*dx+dz*dz;if(d2<a.r2)h+=a.h*(.5+.5*Math.cos(Math.PI*Math.sqrt(d2)/a.r));}return h;}
 function makeHills(avoid){
   G.hills=[];let tries=0;const E=G.env;
-  const ok=(x,z,r)=>{for(let ring=0;ring<=5;ring++){const n=ring?12:1;for(let k=0;k<n;k++){const a=k/n*6.283;if(avoid(x+Math.cos(a)*r*ring/5,z+Math.sin(a)*r*ring/5,0))return false;}}return true;};
+  const ok=(x,z,r)=>{for(let ring=0;ring<=5;ring++){const n=ring?12:1;for(let k=0;k<n;k++){const a=k/n*6.283,px=x+Math.cos(a)*r*ring/5,pz=z+Math.sin(a)*r*ring/5;if(avoid(px,pz,0)||inWall(px,pz,28))return false;}}return true;};
   while(G.hills.length<17&&tries++<900){
     const r=rand(75,170),x=rand(-440,440),z=rand(-440,440);
     if(!ok(x,z,r)||G.hills.some(o=>Math.hypot(o.x-x,o.z-z)<(o.r+r)*.55))continue;
@@ -493,7 +530,7 @@ function scatter(n,avoid){
   let tries=0;
   while(n>0&&tries++<4000){const x=rand(-460,460),z=rand(-460,460),r=rand(5,13);
     if(avoid(x,z,r))continue;
-    if(G.obs.some(o=>Math.hypot(o.x-x,o.z-z)<o.r+r+16))continue;
+    if(G.obs.some(o=>Math.hypot(o.x-x,o.z-z)<o.r+r+16)||inWall(x,z,r+8))continue;
     rockAt(x,z,r);n--;}
 }
 function segDist(px,pz,a,b){const vx=b.x-a.x,vz=b.z-a.z,t=clamp(((px-a.x)*vx+(pz-a.z)*vz)/(vx*vx+vz*vz||1),0,1);return Math.hypot(px-a.x-vx*t,pz-a.z-vz*t);}
@@ -515,12 +552,13 @@ function castRay(o,dir,range,team){
   for(const u of G.units){if(!u.alive||u.team===team)continue;const t=raySphere(o,dir,u.pos.x,u.hc,u.pos.z,u.hitR);if(t<best){best=t;hu=u;}}
   for(const ob of G.obs){const t=rayCyl(o,dir,ob);if(t<best){best=t;hu=null;}}
   let g=false;{const t=terrainHit(o,dir,best);if(t<best){best=t;hu=null;g=true;}}
+  for(const w of G.walls){if(w.open)continue;const t=rayBox(o,dir,w);if(t<best){best=t;hu=null;g=true;}}
   return{u:hu,p:o.clone().addScaledVector(dir,best),g};
 }
 const _o=new T.Vector3(),_d=new T.Vector3();
 function hasLOS(a,b){
   _o.set(a.pos.x,a.h,a.pos.z);_d.set(b.pos.x-a.pos.x,b.hc-a.h,b.pos.z-a.pos.z);const L=_d.length();_d.multiplyScalar(1/L);
-  for(const ob of G.obs)if(rayCyl(_o,_d,ob)<L)return false;if(G.hills.length&&terrainHit(_o,_d,L)<L-3)return false;return true;
+  for(const ob of G.obs)if(rayCyl(_o,_d,ob)<L)return false;for(const w of G.walls)if(!w.open&&rayBox(_o,_d,w)<L)return false;if(G.hills.length&&terrainHit(_o,_d,L)<L-3)return false;return true;
 }
 const UP=new T.Vector3(0,1,0);
 function beam(a,b,team,wd){
@@ -568,7 +606,7 @@ function fire(u,k,dir,tgt){
         const hit=castRay(o,dd,w.range,u.team);if(hit.u){damage(hit.u,w.dmg*mul,u);any=true;}if(i%2===0)beam(o,hit.p,u.team,.1);if(hit.u||hit.g)boom(hit.p,.9);}
       if(manual&&any)G.stats.hits++;sfx('cannon',u.pos);
     }else if(w.type==='beam'){
-      const stop=castRay(o,dir,w.range,-9);let far=w.range;{const t=terrainHit(o,dir,w.range);if(t<far)far=t;}for(const ob of G.obs){const t=rayCyl(o,dir,ob);if(t<far)far=t;}
+      const stop=castRay(o,dir,w.range,-9);let far=w.range;{const t=terrainHit(o,dir,w.range);if(t<far)far=t;}for(const ob of G.obs){const t=rayCyl(o,dir,ob);if(t<far)far=t;}for(const wl of G.walls){if(wl.open)continue;const t=rayBox(o,dir,wl);if(t<far)far=t;}
       for(const v of G.units){if(!v.alive||v.team===u.team)continue;const t=raySphere(o,dir,v.pos.x,v.hc,v.pos.z,v.hitR);if(t<far){damage(v,w.dmg*mul,u);boom(o.clone().addScaledVector(dir,t),4);}}
       const end=o.clone().addScaledVector(dir,far);beam(o,end,u.team,.75);beam(o,end,u.team,.3);boom(end,5);sfx('beam',u.pos);
     }else{
@@ -640,11 +678,12 @@ function revive(u,x,z,yaw){
 const PICK={
   repair:{name:'REPAIR',col:0x59e08a,all:true},ammo:{name:'AMMO',col:0xffd36b},coolant:{name:'COOLANT',col:0x6fd6ff},
   over:{name:'OVERCHARGE',col:0xd76bff,all:true,buff:'buffD',msg:'Overcharge: double damage for 20 s'},shield:{name:'SHIELD',col:0x5b8cff,all:true,buff:'buffS',msg:'Shield: half damage for 20 s'},
-  haste:{name:'HASTE',col:0xff9a3c,all:true,buff:'buffH',msg:'Haste: +40% speed for 20 s'},cache:{name:'CACHE',col:0xfff2a0,secret:true}
+  haste:{name:'HASTE',col:0xff9a3c,all:true,buff:'buffH',msg:'Haste: +40% speed for 20 s'},cache:{name:'CACHE',col:0xfff2a0,secret:true},
+  key_red:{name:'RED KEYCARD',col:0xff3b30,all:true,key:'red'},key_blue:{name:'BLUE KEYCARD',col:0x3b82ff,all:true,key:'blue'}
 };
 for(const k in PICK)PICK[k].mat=new T.MeshStandardMaterial({color:PICK[k].col,emissive:PICK[k].col,emissiveIntensity:.7,roughness:.4});
 function addPick(type,x,z,life){
-  const d=PICK[type],g=new T.Group(),m=new T.Mesh(d.buff?SPH:BOX,d.mat);m.scale.setScalar(d.buff?1.9:d.secret?2.2:2.6);g.add(m);
+  const d=PICK[type],g=new T.Group(),m=new T.Mesh(d.buff?SPH:BOX,d.mat);if(d.key)m.scale.set(3.4,2.2,.35);else m.scale.setScalar(d.buff?1.9:d.secret?2.2:2.6);g.add(m);
   if(type==='repair'){const a=new T.Mesh(BOX,M.metal),b=new T.Mesh(BOX,M.metal);a.scale.set(3,.8,.8);b.scale.set(.8,3,.8);g.add(a);g.add(b);}
   const y0=hgt(x,z)+3.2;g.position.set(x,y0,z);world.add(g);const p={type,x,z,y0,mesh:g,life:life||Infinity,ph:rand(6)};G.picks.push(p);return p;
 }
@@ -654,6 +693,7 @@ function takePick(p,u){
   else if(p.type==='ammo'){for(const k of u.weps)if(u.cls.wep[k].ammo!==Infinity)u.ammo[k]=u.cls.wep[k].ammo+(k==='missile'?4*(UPL.missile||0):0);say('Ammunition restocked',2.5);}
   else if(p.type==='coolant'){u.heat=0;u.shut=0;say('Coolant flush: heat cleared',2.5);}
   else if(p.type==='cache'){G.stats.secrets++;say('Secret cache found: +100 credits ('+G.stats.secrets+'/'+G.stats.secTotal+')',4);}
+  else if(d.key){G.keys[d.key]=true;say(d.name[0]+d.name.slice(1).toLowerCase()+' acquired',4);sfx('pick');}
   else{u[d.buff]=G.t+20;if(u.isPlayer)say(d.msg,3);else if(u.team===1)say('Red picked up '+d.name.toLowerCase(),2.5);}
   if(u.isPlayer||p.type==='cache')sfx('pick');
   return true;
@@ -678,7 +718,7 @@ function updatePicks(dt){
 function hideCaches(n){
   const P=G.player,c=G.obs.filter(o=>o.r>7.5&&Math.hypot(o.x-P.pos.x,o.z-P.pos.z)>170);let made=0;
   while(made<n&&c.length){const o=c.splice(Math.floor(rand(c.length)),1)[0],l=Math.hypot(o.x,o.z)||1;addPick('cache',clamp(o.x+o.x/l*(o.r+6),-480,480),clamp(o.z+o.z/l*(o.r+6),-480,480));made++;}
-  G.stats.secTotal=made;
+  G.stats.secTotal=G.picks.filter(k=>k.type==='cache').length;
 }
 function updateShots(dt){
   for(const s of G.shots){
@@ -697,6 +737,7 @@ function updateShots(dt){
       if(dx*dx+dy*dy+dz*dz<u.hitR*u.hitR){if(!s.splash)damage(u,s.dmg,s.src);dead=hit=true;break;}
     }
     if(!dead)for(const ob of G.obs){const dx=ob.x-s.p.x,dz=ob.z-s.p.z;if(dx*dx+dz*dz<ob.r*ob.r&&s.p.y<ob.y+ob.h+2){dead=hit=true;break;}}
+    if(!dead){const w=inWall(s.p.x,s.p.z,0);if(w&&!w.open&&s.p.y<w.h){dead=hit=true;}}
     if(dead){s.dead=true;world.remove(s.mesh);if(hit){if(s.splash){boom(s.p,11);splash(s.p.x,s.p.y,s.p.z,s.splash,s.dmg,s.src,s.team);sfx('boom',s.p);}else boom(s.p,s.k==='missile'?3:2);}}
   }
   G.shots=G.shots.filter(s=>!s.dead);
@@ -727,6 +768,14 @@ function collide(u){
     if(d<m&&d>1e-3){const k=(m-d)/d;u.pos.x+=dx*k-dz/d*.05;u.pos.z+=dz*k+dx/d*.05;}}
   for(const v of G.units){if(v===u||!v.alive||Math.abs((u.alt||0)-(v.alt||0))>10)continue;const dx=u.pos.x-v.pos.x,dz=u.pos.z-v.pos.z,d=Math.hypot(dx,dz),m=u.r+v.r;
     if(d<m&&d>1e-3){const k=(m-d)/d*((v.kind==='mech'||v.kind==='truck')?.5:1);u.pos.x+=dx*k;u.pos.z+=dz*k;}}
+  for(const w of G.walls){
+    if(w.open||(u.alt||0)>w.h)continue;
+    const cx=clamp(u.pos.x,w.x0,w.x1),cz=clamp(u.pos.z,w.z0,w.z1),dx=u.pos.x-cx,dz=u.pos.z-cz,d=Math.hypot(dx,dz);
+    if(d>=u.r)continue;
+    if(d<1e-3){const l=u.pos.x-w.x0,r=w.x1-u.pos.x,b=u.pos.z-w.z0,t=w.z1-u.pos.z,m=Math.min(l,r,b,t);if(m===l)u.pos.x=w.x0-u.r;else if(m===r)u.pos.x=w.x1+u.r;else if(m===b)u.pos.z=w.z0-u.r;else u.pos.z=w.z1+u.r;}
+    else{const k=(u.r-d)/d;u.pos.x+=dx*k;u.pos.z+=dz*k;}
+    u.hitWall=w;u.hitT=G.t;
+  }
   u.pos.x=clamp(u.pos.x,-490,490);u.pos.z=clamp(u.pos.z,-490,490);
 }
 function heatTick(u,dt){
@@ -767,6 +816,16 @@ function updateAI(u,dt){
       const dx=t.pos.x-u.pos.x,dz=t.pos.z-u.pos.z,d=Math.hypot(dx,dz)||1,R=u.cls.pref,nx=dx/d,nz=dz/d;
       if(d>R*1.2||!u.los){mx=nx;mz=nz;want=1;}
       else{const k=(d-R)/R*2;mx=-nz*u.orb+nx*k;mz=nx*u.orb+nz*k;want=.6;}
+    }
+    if(want>0&&G.walls.length){
+      if(u.hitWall&&!u.hitWall.open&&G.t-u.hitT<1&&G.t-(u.pathT===undefined?-9:u.pathT)>1.3){
+        const l=Math.hypot(mx,mz)||1;u.pathT=G.t;u.path=findPath(u,dest?dest.x:t?t.pos.x:u.pos.x+mx/l*150,dest?dest.z:t?t.pos.z:u.pos.z+mz/l*150);
+      }
+      if(u.path){
+        if(G.t-u.pathT>10)u.path=null;
+        else{if(u.path.length&&Math.hypot(u.path[0][0]-u.pos.x,u.path[0][1]-u.pos.z)<7)u.path.shift();
+          if(u.path.length){mx=u.path[0][0]-u.pos.x;mz=u.path[0][1]-u.pos.z;want=Math.max(want,.8);}else u.path=null;}
+      }
     }
     if(u.shut>0)want=0;
     if(want>0){
@@ -1148,11 +1207,12 @@ const MISSIONS=[
   navs(){return this.deps.filter(d=>d.alive).map(d=>({x:d.pos.x,z:d.pos.z}));},
   leadGoal(L){let b=null,bd=1e9;for(const d of this.deps){if(!d.alive)continue;const q=d2(L,d);if(q<bd){bd=q;b=d;}}return b?leadHunt(L,95,{type:'attack',target:b}):null;}
 },
-{id:'breach',pack:'assault',tag:'SIEGE',name:'The Wall',brief:'A fortress sits on the north ridge behind an arc of six turrets, with two Mauls and two Bulwarks inside. Destroy both bunkers and the command tower. There is no clock: this one is about armor and firepower, and a scout lance will be cut apart.',
+{id:'breach',pack:'assault',tag:'SIEGE',name:'The Wall',brief:'A fortress sits on the north ridge behind a wall with two gaps and an arc of six turrets, with two Mauls and two Bulwarks inside. Destroy both bunkers and the command tower. There is no clock: this one is about armor and firepower, and a scout lance will be cut apart.',
   setup(){
     spawnLance(0,-430,0);
     this.objs=[struct('depot',1,-62,305,'West bunker',420),struct('depot',1,62,305,'East bunker',420),struct('tower',1,0,355,'Command tower',320)];
     for(let i=0;i<6;i++){const a=-1.15+i*.46;turret(Math.sin(a)*155,275-Math.cos(a)*155);}
+    addWall(-270,92,-150,98);addWall(-110,92,110,98);addWall(150,92,270,98);
     tanksAt([[-105,212],[105,212],[0,196],[-28,282],[28,282]]);foe('heavy',-45,250);foe('heavy',45,250);foe('medium',-150,305);foe('medium',150,305);
     scatter(32,(x,z,r)=>Math.hypot(x,z+430)<80||Math.hypot(x,z-280)<190);
   },
@@ -1257,11 +1317,12 @@ MISSIONS.push(
   leadGoal(){return null;}
 });
 MISSIONS.push(
-{id:'tdm',pack:'skirmish',tag:'RED VS BLUE · TEAM DEATHMATCH',name:'Scrapyard',brief:'Four on four, fast respawns, no objective but the scoreboard. Power-ups respawn around the map: overcharge doubles damage, shield halves damage taken, haste adds speed. First team to fifteen takedowns wins.',
+{id:'tdm',pack:'skirmish',tag:'RED VS BLUE · TEAM DEATHMATCH',name:'Scrapyard',brief:'Four on four among the blocks of a moon base, fast respawns, no objective but the scoreboard. Power-ups respawn around the map: overcharge doubles damage, shield halves damage taken, haste adds speed. First team to fifteen takedowns wins.',
   respawn:6,spawnX:170,
   base(t){return t?{x:0,z:330,yaw:Math.PI}:{x:0,z:-330,yaw:0};},
   setup(){spawnLance(0,-310,0);this.red=[['light',-36,318],['medium',36,318],['medium',-70,340],['heavy',70,340]].map(d=>{const u=foe(d[0],d[1],d[2]);u.sensor=220;return u;});
-    for(let i=0;i<9;i++)fuelTank(rand(-320,320),rand(-230,230));this.score=[0,0];this.aiT=0;scatter(40,(x,z,r)=>Math.hypot(x,z-330)<80||Math.hypot(x,z+330)<80);},
+    for(const b of[[-190,-70,34,26,18],[150,-110,30,40,22],[-120,110,44,24,16],[190,90,28,28,24],[0,0,40,30,20],[-20,190,50,20,14],[40,-200,24,36,18]])addWall(b[0]-b[2]/2,b[1]-b[3]/2,b[0]+b[2]/2,b[1]+b[3]/2,b[4],{bld:true});
+    for(let i=0;i<9;i++){let x,z,n=0;do{x=rand(-320,320);z=rand(-230,230);}while(inWall(x,z,10)&&n++<20);fuelTank(x,z);}this.score=[0,0];this.aiT=0;scatter(40,(x,z,r)=>Math.hypot(x,z-330)<80||Math.hypot(x,z+330)<80);},
   onKill(u,src){if(u.kind!=='mech'||!src||src.team===u.team)return;this.score[src.team]++;},
   update(dt){
     this.aiT-=dt;if(this.aiT<=0){this.aiT=1.2;for(const u of G.units){if(!u.alive||u.kind!=='mech'||u.isPlayer)continue;
@@ -1271,7 +1332,35 @@ MISSIONS.push(
   obj(){return'Team deathmatch · Blue '+this.score[0]+' : '+this.score[1]+' Red (15 wins)';},
   leadGoal(){return null;}
 });
-const MENV={strike:'temperate',escort:'temperate',hold:'snow',sweep:'temperate',recon:'moon',raid:'moon',breach:'dense',anvil:'dense',ctf:'snow',koth:'temperate',tdm:'moon'};
+MISSIONS.push(
+{id:'vault',pack:'basin',tag:'KEYCARDS · WALLED COMPOUND',name:'Lockdown',brief:'The reactor sits inside a walled compound behind a locked gate. Take the red keycard from the guard post to the west, open the gate and destroy the reactor. The Warden inside carries a blue keycard for the corner vault, which is optional and worth opening. Walls block shots and sight, and a Kestrel can jump them.',
+  setup(){
+    spawnLance(0,-430,0);const W=addWall;
+    W(-123,147,-16,153);W(16,147,123,153);this.gate=W(-16,148,16,152,12,{gate:'red'});
+    W(-123,347,123,353);W(-123,153,-117,347);W(117,153,123,347);
+    W(57,287,82,293);W(98,287,117,293);W(57,293,63,347);this.vgate=W(82,288,98,292,12,{gate:'blue'});
+    this.reactor=struct('gen',1,-45,285,'Reactor',380);
+    turret(-85,205);turret(40,215);turret(-20,322);
+    foe('medium',-60,240,{type:'guard',x:-60,z:240,leash:70});
+    this.warden=foe('heavy',20,265,{type:'guard',x:20,z:265,leash:70});this.warden.name='Warden';
+    tanksAt([[-100,330],[-92,322],[95,180]]);
+    addPick('cache',78,330);addPick('cache',104,330);addPick('over',91,312);
+    W(-352,-110,-346,-50);W(-308,-110,-302,-50);
+    this.kx=-327;this.kz=-80;addPick('key_red',this.kx,this.kz);
+    turret(-327,-128);foe('light',-365,-30);foe('light',-288,-30);foe('medium',-327,-15);
+    scatter(30,(x,z,r)=>Math.hypot(x,z+430)<80||(x>-160&&x<160&&z>105&&z<390)||Math.hypot(x+327,z+80)<95);
+  },
+  onKill(u){if(u===this.warden)addPick('key_blue',u.pos.x,u.pos.z);},
+  update(){if(!this.reactor.alive)end(true,'Reactor destroyed.'+(this.vgate.open?' Vault opened.':''));},
+  obj(){const k=Object.keys(G.keys);return(!G.keys.red&&!this.gate.open?'Take the red keycard from the guard post':!this.gate.open?'Open the main gate':'Destroy the reactor')+(k.length?' · keys: '+k.join(', '):'')+(G.keys.blue&&!this.vgate.open?' · blue vault in the north-east corner':'');},
+  navs(){const n=[];if(!this.gate.open)n.push(G.keys.red?{x:0,z:140}:{x:this.kx,z:this.kz});else if(G.keys.blue&&!this.vgate.open)n.push({x:90,z:280});return n;},
+  leadGoal(L){
+    if(!G.keys.red&&!this.gate.open)return leadHunt(L,140,{type:'move',x:this.kx,z:this.kz,label:'Secure the keycard at the guard post'});
+    if(!this.gate.open)return{type:'move',x:0,z:122,label:'Move to the main gate'};
+    return leadHunt(L,120,{type:'attack',target:this.reactor});
+  }
+});
+const MENV={vault:'temperate',strike:'temperate',escort:'temperate',hold:'snow',sweep:'temperate',recon:'moon',raid:'moon',breach:'dense',anvil:'dense',ctf:'snow',koth:'temperate',tdm:'moon'};
 MISSIONS.forEach(m=>{m.pack=m.pack||'basin';m.env=MENV[m.id]||'temperate';if(m.id==='recon'||m.id==='raid')m.timed=true;});MISSIONS[0].navs=function(){return this.phase===2?[this.lz]:[];};
 function end(win,text){if(G.result)return;G.result={win,text};G.endT=2.6;say(win?'MISSION COMPLETE':'MISSION FAILED',6);}
 function startMission(m){
@@ -1279,7 +1368,7 @@ function startMission(m){
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}).catch(()=>{});}catch(e){}
   world.clear();const sv0=loadSave();UPL=Object.assign({},sv0.up);
   Object.assign(G,{state:'play',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],marks:[],paused:false,flash:0,pt:null,lock:0,endT:0,result:null,mission:m,zoom:230,load:{chassis:CLS[sv0.chassis]?sv0.chassis:'medium',comp:COMP[sv0.comp]?sv0.comp:'balanced'},career:sv0.mode!=='free',cmd:sv0.mode!=='free'?rankOf(sv0.merit||0):2,comp:{t:0,ok:0,tdmg:0},lead:null,hadLead:false,orderText:'',orderMark:null,leadT:0,inPos:true,
-    stats:{shots:0,hits:0,dealt:0,taken:0,kills:0,pk:0,secrets:0,secTotal:0},picks:[],spawners:[],hills:[]});
+    stats:{shots:0,hits:0,dealt:0,taken:0,kills:0,pk:0,secrets:0,secTotal:0},picks:[],spawners:[],hills:[],walls:[],keys:{}});
   applyEnv(ENVS[sv0.env]?sv0.env:m.env);
   const df=DIFF[sv0.diff]||DIFF.relaxed;G.dmgIn=df.dmg;G.regen=df.regen;
   m.setup();
@@ -1294,7 +1383,7 @@ function startMission(m){
 /* ---------- menus ---------- */
 function loadSave(){try{return JSON.parse(localStorage.getItem('ironlance.v1'))||{};}catch(e){return{};}}
 function storeSave(s){try{localStorage.setItem('ironlance.v1',JSON.stringify(s));}catch(e){}}
-const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.0 worlds</div>';
+const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.1 walls and keys</div>';
 function showMenu(){
   G.state='menu';$('top').classList.add('hide');$('fire').classList.add('hide');$('cmd').classList.add('hide');$('menu').classList.remove('hide');
   const sv=loadSave();
@@ -1319,6 +1408,7 @@ function showMenu(){
     '<b>Jump jets:</b> JUMP (or Shift) hops you over rocks and onto crests. Height depends on the world: about 11 m normally, 45 m on the moon, 7 m on the pressure world.<br>'+
     '<b>Ballistics:</b> shells and rockets drop with gravity. The small amber tick under the reticle shows where a cannon shell lands at your target\'s range; put the tick on the target.<br>'+
     '<b>Map:</b> contour lines every 4 m (bold every 20 m), warm tint for high ground, blue for water and basins.<br>'+
+    '<b>Walls and keys:</b> walls and buildings stop movement, shots and sight. Coloured gates open when anyone in your lance holds the matching keycard and walks up.<br>'+
     '<b>Terrain:</b> hills block lasers, shells and sight lines for both sides, so use a crest as cover. Orange fuel tanks explode and hurt everything nearby, you included.<br>'+
     '<b>Pick-ups:</b> destroyed enemies sometimes drop repair kits, ammunition or coolant; walk over them. Skirmish maps also have overcharge, shield and haste power-ups that respawn. Every other mission hides two secret caches behind rocks: listen for the pinging when you are close.</div>'+
     '<div class="paint"><b>Lance paint</b><label>Hull <input type="color" id="pA"></label><label>Trim <input type="color" id="pB"></label>'+
@@ -1399,6 +1489,14 @@ function update(dt){
   for(const m of G.msgs)m.t-=dt;G.msgs=G.msgs.filter(m=>m.t>0);
   for(const m of G.marks)m.t-=dt;G.marks=G.marks.filter(m=>m.t>0);
   updatePicks(dt);
+  for(const w of G.walls){
+    if(!w.gate)continue;
+    if(w.open){if(w.mesh.position.y>-w.h/2-2)w.mesh.position.y-=7*dt;continue;}
+    const cx=(w.x0+w.x1)/2,cz=(w.z0+w.z1)/2;
+    for(const u of G.lance){if(!u.alive)continue;const d=Math.hypot(u.pos.x-cx,u.pos.z-cz);if(d>36)continue;
+      if(G.keys[w.gate]){w.open=true;say(w.gate[0].toUpperCase()+w.gate.slice(1)+' gate opening',3);sfx('restart');break;}
+      if(u.isPlayer&&d<27&&G.t-(w.msgT===undefined?-9:w.msgT)>4){w.msgT=G.t;say('This gate needs the '+w.gate+' keycard',3);sfx('nolock');}}
+  }
   if(G.regen&&p.alive&&G.t-(p.lastHitT===undefined?-99:p.lastHitT)>6)p.hp=Math.min(p.maxhp,p.hp+p.maxhp*.015*dt);
   if(G.flash>0)G.flash-=dt;
   if(G.lead&&G.lead.alive&&!G.result&&p.alive){
