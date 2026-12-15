@@ -80,7 +80,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 'use strict';
-const BUILD='MECH-20261215-1137Z', BUILT='2026-12-15 11:37:17';
+const BUILD='MECH-20261215-1646Z', BUILT='2026-12-15 16:46:12';
 const T=THREE, $=id=>document.getElementById(id);
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -217,6 +217,9 @@ const CLS={
 };
 for(const k in CLS){const c=CLS[k];c.wep={};for(const w in WEP)if(c.w[w]!==null)c.wep[w]=Object.assign({},WEP[w],c.w[w]);}
 const TURCLS={dm:.9,turn:1.5,wep:{laser:WEP.laser,cannon:WEP.cannon}};
+CLS.boss={label:'Dreadnought',role:'boss',s:2.1,speed:6,turn:.55,armor:2600,r:12,pref:150,dm:1.1,radar:400,jump:0,
+  w:{laser:{tag:'HLAS',dmg:17,heat:10,cd:1.0,range:320},cannon:{tag:'HAC',dmg:28,heat:4,cd:1.7,range:340,ammo:999},missile:{count:8,heat:8,ammo:999},special:{tag:'BEAM',type:'beam',dmg:45,heat:20,cd:7,range:430,ammo:Infinity}}};
+{const c=CLS.boss;c.wep={};for(const w in WEP)c.wep[w]=Object.assign({},WEP[w],c.w[w]);}
 const COMP={balanced:['light','medium','heavy'],scout:['light','light','light'],assault:['heavy','heavy','heavy']};
 const G={state:'menu',view:'cockpit',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],sel:[],lance:[],player:null,mission:null,
   paused:false,stats:null,flash:0,pt:null,lock:0,endT:0,result:null,cx:0,cz:0,zoom:230,marks:[]};
@@ -418,7 +421,7 @@ function mergeParts(list,s){
 const MG={};
 function mechGeo(s,k,up){
   const key=k+(up?JSON.stringify([up.armor,up.sinks,up.laser,up.cannon,up.missile]):'');if(MG[key])return MG[key];
-  const R=Math.PI/2,hip=[],shin=[],base=[],tor=[],lt=k==='light',hv=k==='heavy',cw=lt?.86:hv?1.08:1,U=up||{},ar=U.armor||0;
+  const R=Math.PI/2,hip=[],shin=[],base=[],tor=[],lt=k==='light',hv=k==='heavy'||k==='boss',cw=lt?.86:hv?1.08:1,U=up||{},ar=U.armor||0;
   // upper leg, origin at the hip joint
   P(hip,gs(1.0),'D',0,0,0);
   P(hip,tbox(1.8,3.1,2.3,{bx:.78,bz:.72}),'B',0,-1.5,.25);
@@ -661,6 +664,10 @@ function fixSecs(u,frac){
 }
 function damage(u,d,src,loc){
   if(!u.alive)return;
+  if(u.boss&&u.sec){if(!(src&&src.isPlayer))d*=.4;const k=loc?hitSec(u,loc):null;
+    if(!(k&&u.sec[k]>0)){let m=(u.sec.armC>0||u.sec.armL>0)?.2:1;
+      if(loc){const a=u.yaw+u.twist;if((loc.x-u.pos.x)*Math.sin(a)+(loc.z-u.pos.z)*Math.cos(a)<-2*u.cls.s)m*=2;}
+      d*=m;if(m<1&&src&&src.isPlayer&&G.t-(u.hintT===undefined?-9:u.hintT)>7){u.hintT=G.t;say('Core armor is holding: shoot off its arms, or hit it from behind',4);}}}
   if(u.team===0)d*=u.isPlayer?G.dmgIn:Math.min(1,G.dmgIn+.2);if(u.buffS>G.t)d*=.5;
   if(u.isPlayer)u.lastHitT=G.t;
   u.hp-=d;
@@ -1274,7 +1281,7 @@ function botOrder(u,o){
 const redTeam=()=>[['light',-36,392],['medium',36,392],['medium',-70,415],['heavy',70,415]].map(d=>{const u=foe(d[0],d[1],d[2]);u.sensor=200;return u;});
 MISSIONS.push(
 {id:'ctf',pack:'skirmish',tag:'RED VS BLUE · CAPTURE THE FLAG',name:'Capture the Flag',brief:'Walk over the red flag at the north base to take it, then carry it back to your own flag to score. Your flag must be at home to score. Touch your own dropped flag to send it home. First to three captures, or the lead after eight minutes.',
-  respawn:16,spawnX:190,
+  respawn:5,spawnX:190,
   base(t){return t?{x:0,z:405,yaw:Math.PI}:{x:0,z:-405,yaw:0};},
   setup(){
     spawnLance(0,-385,0);this.red=redTeam();this.score=[0,0];this.left=480;this.aiT=0;
@@ -1385,7 +1392,27 @@ MISSIONS.push(
     return leadHunt(L,120,{type:'attack',target:this.reactor});
   }
 });
-const MENV={vault:'temperate',strike:'temperate',escort:'temperate',hold:'snow',sweep:'temperate',recon:'moon',raid:'moon',breach:'dense',anvil:'dense',ctf:'snow',koth:'temperate',tdm:'moon'};
+MISSIONS.push(
+{id:'goliath',pack:'assault',tag:'BOSS',name:'Goliath',brief:'A Dreadnought, twice the size of a Maul, is walking on the forward base with two escorts. Its core shrugs off 80% of fire while either arm is attached: shoot the arms off first, cripple the legs to slow it, or get behind it and hit the vents for double damage. Your lancemates only chip at it, so the kill is yours to make. Repair kits respawn near the base.',
+  setup(){
+    this.base=struct('beacon',0,0,-300,'Forward base',900);spawnLance(0,-235,0);
+    const B=this.boss=mech('boss',1,0,430,'Dreadnought',{yaw:Math.PI});B.boss=true;B.sensor=260;B.order={type:'move',x:0,z:-215};G.boss=B;B.secMax={armC:B.maxhp*.12,armL:B.maxhp*.12,legs:B.maxhp*.2};B.sec=Object.assign({},B.secMax);
+    for(const d of[['light',-50,400],['medium',50,400]]){const u=foe(d[0],d[1],d[2]);u.order={type:'follow',leader:B,ox:d[1]<0?-30:30,oz:18};u.sensor=220;}
+    tanksAt([[-40,120],[36,60],[-10,-20],[60,190]]);
+    for(const q of[[-90,-250],[90,-250],[0,-150]])G.spawners.push({type:'repair',x:q[0],z:q[1],t:15,pick:null});
+    this.warned=false;
+    scatter(30,(x,z,r)=>Math.abs(x)<70||Math.hypot(x,z+270)<110);
+  },
+  update(){
+    const B=this.boss,d=Math.hypot(B.pos.x-this.base.pos.x,B.pos.z-this.base.pos.z);
+    if(B.alive&&(!B.order||B.order.type!=='move')&&d>95)B.order={type:'move',x:0,z:-215};
+    if(!this.warned&&d<330){this.warned=true;say('The Dreadnought is in range of the base',5);sfx('warn');}
+    if(!B.alive)end(true,'The Dreadnought is down.');else if(!this.base.alive)end(false,'The forward base was destroyed.');
+  },
+  obj(){const B=this.boss;return'Stop the Dreadnought: '+Math.round(Math.hypot(B.pos.x-this.base.pos.x,B.pos.z-this.base.pos.z))+' m out · base '+Math.round(100*this.base.hp/this.base.maxhp)+'%';},
+  leadGoal(L){const e=G.units.find(u=>u.alive&&u.team===1&&u.armed&&!u.boss&&d2(L,u)<200);return{type:'attack',target:e||this.boss};}
+});
+const MENV={goliath:'snow',vault:'temperate',strike:'temperate',escort:'temperate',hold:'snow',sweep:'temperate',recon:'moon',raid:'moon',breach:'dense',anvil:'dense',ctf:'snow',koth:'temperate',tdm:'moon'};
 MISSIONS.forEach(m=>{m.pack=m.pack||'basin';m.env=MENV[m.id]||'temperate';if(m.id==='recon'||m.id==='raid')m.timed=true;});MISSIONS[0].navs=function(){return this.phase===2?[this.lz]:[];};
 function end(win,text){if(G.result)return;G.result={win,text};G.endT=2.6;say(win?'MISSION COMPLETE':'MISSION FAILED',6);}
 function startMission(m){
@@ -1393,7 +1420,7 @@ function startMission(m){
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}).catch(()=>{});}catch(e){}
   world.clear();const sv0=loadSave();UPL=Object.assign({},sv0.up);
   Object.assign(G,{state:'play',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],marks:[],paused:false,flash:0,pt:null,lock:0,endT:0,result:null,mission:m,zoom:230,load:{chassis:CLS[sv0.chassis]?sv0.chassis:'medium',comp:COMP[sv0.comp]?sv0.comp:'balanced'},career:sv0.mode!=='free',cmd:sv0.mode!=='free'?rankOf(sv0.merit||0):2,comp:{t:0,ok:0,tdmg:0},lead:null,hadLead:false,orderText:'',orderMark:null,leadT:0,inPos:true,
-    stats:{shots:0,hits:0,dealt:0,taken:0,kills:0,pk:0,secrets:0,secTotal:0},picks:[],spawners:[],hills:[],walls:[],keys:{}});
+    stats:{shots:0,hits:0,dealt:0,taken:0,kills:0,pk:0,secrets:0,secTotal:0},picks:[],spawners:[],hills:[],walls:[],keys:{},boss:null});
   applyEnv(ENVS[sv0.env]?sv0.env:m.env);
   const df=DIFF[sv0.diff]||DIFF.relaxed;G.dmgIn=df.dmg;G.regen=df.regen;
   m.setup();
@@ -1408,7 +1435,7 @@ function startMission(m){
 /* ---------- menus ---------- */
 function loadSave(){try{return JSON.parse(localStorage.getItem('ironlance.v1'))||{};}catch(e){return{};}}
 function storeSave(s){try{localStorage.setItem('ironlance.v1',JSON.stringify(s));}catch(e){}}
-const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.2 location damage</div>';
+const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.3 boss</div>';
 function showMenu(){
   G.state='menu';$('top').classList.add('hide');$('fire').classList.add('hide');$('cmd').classList.add('hide');$('menu').classList.remove('hide');
   const sv=loadSave();
@@ -1433,6 +1460,7 @@ function showMenu(){
     '<b>Jump jets:</b> JUMP (or Shift) hops you over rocks and onto crests. Height depends on the world: about 11 m normally, 45 m on the moon, 7 m on the pressure world.<br>'+
     '<b>Ballistics:</b> shells and rockets drop with gravity. The small amber tick under the reticle shows where a cannon shell lands at your target\'s range; put the tick on the target.<br>'+
     '<b>Map:</b> contour lines every 4 m (bold every 20 m), warm tint for high ground, blue for water and basins.<br>'+
+    '<b>Boss:</b> the Dreadnought has a bar at the top of the screen. Its core takes 20% damage while it has an arm left, and double from behind.<br>'+
     '<b>Location damage:</b> every mech has separate armor on its cannon arm, laser arm and legs. Shoot an arm off and that weapon is gone; cripple the legs and the mech crawls. The same applies to you: the small figure by your armor bar shows what you have left, and a repair kit brings lost systems back.<br>'+
     '<b>Walls and keys:</b> walls and buildings stop movement, shots and sight. Coloured gates open when anyone in your lance holds the matching keycard and walks up.<br>'+
     '<b>Terrain:</b> hills block lasers, shells and sight lines for both sides, so use a crest as cover. Orange fuel tanks explode and hurt everything nearby, you included.<br>'+
@@ -1652,6 +1680,9 @@ function drawHUD(){
     if(G.mission.navs)for(const n of G.mission.navs()){const q=proj(n.x,hgt(n.x,n.z)+1,n.z);if(q){hx.strokeStyle='#8ff0c0';hx.lineWidth=2;hx.strokeRect(q.x-9,q.y-9,18,18);hx.fillStyle='#8ff0c0';hx.textAlign='center';hx.fillText('NAV',q.x,q.y-18);}}
     for(const m of G.marks){const q=proj(m.x,hgt(m.x,m.z)+1,m.z);if(q){hx.strokeStyle=m.c;hx.lineWidth=2;hx.beginPath();hx.arc(q.x,q.y,10+(1.2-m.t)*22,0,7);hx.stroke();}}
   }
+  if(G.boss&&G.boss.alive){const B=G.boss,bw=Math.min(W*.26,230),bx=W-12-bw,by=H*.035+74;
+    hx.textAlign='right';hx.fillStyle='#ffb347';hx.fillText(B.name.toUpperCase()+(B.sec.armC>0||B.sec.armL>0?' · core shielded':' · CORE EXPOSED'),W-12,by);
+    bar(bx,by+fs*.8,bw,9,B.hp/B.maxhp,'#ff7a5c');doll(B,bx-34,by-4,1);}
   // shared: objective + messages
   hx.textAlign='left';hx.fillStyle='rgba(0,0,0,.45)';const ot=G.mission.obj();hx.fillRect(W*.06,H*.035,hx.measureText(ot).width+16,fs*1.7);
   hx.fillStyle='#ffd36b';hx.fillText(ot,W*.06+8,H*.035+fs*.87);

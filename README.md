@@ -4,7 +4,7 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 
 - **Cockpit view:** drive the legs, twist the torso to aim, manage heat across lasers, autocannon and lock-on missiles.
 - **Command map:** top-down view for ordering three lancemates (move, attack, form up).
-- **Missions:** twelve missions in four packs: Basin Campaign (mixed), Fast Movers (timed scout missions), Heavy Metal (siege and slugfest) and Skirmish (red vs blue capture the flag, king of the hill and team deathmatch, with respawns).
+- **Missions:** thirteen missions, including a boss fight, in four packs: Basin Campaign (mixed), Fast Movers (timed scout missions), Heavy Metal (siege and slugfest) and Skirmish (red vs blue capture the flag, king of the hill and team deathmatch, with respawns).
 - **Pick-ups:** repair, ammunition and coolant drops, respawning power-ups in skirmish, and two hidden caches per mission.
 - **Difficulty:** Relaxed (default), Standard or Veteran.
 - **Terrain:** hills block shots and sight lines; rivers and craters; contour lines on the map; explosive fuel tanks; jump jets; a class-specific special weapon.
@@ -21,4 +21,4 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 
 Uses [three.js](https://threejs.org) r160 (MIT), inlined in `index.html`.
 
-Current build: `MECH-20261215-1137Z`
+Current build: `MECH-20261215-1646Z`
