@@ -7,6 +7,7 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 - **Missions:** eleven missions in four packs: Basin Campaign (mixed), Fast Movers (timed scout missions), Heavy Metal (siege and slugfest) and Skirmish (red vs blue capture the flag, king of the hill and team deathmatch, with respawns).
 - **Pick-ups:** repair, ammunition and coolant drops, respawning power-ups in skirmish, and two hidden caches per mission.
 - **Difficulty:** Relaxed (default), Standard or Veteran.
+- **Terrain:** hills on every map block shots and sight lines; explosive fuel tanks; a fourth, class-specific special weapon.
 - **Hangar:** pick your chassis (Kestrel scout, Bulwark all-round, Maul assault, each with its own weapons) and a balanced, all-scout or all-assault lance.
 - **Career:** start as a wingman taking orders from an AI lance lead, and earn merit toward Corporal (one wingman) and Lieutenant (full lance). Free play gives full command from the start.
 - **Controls:** touch, keyboard and mouse, or phone tilt (lean to walk, roll to turn). Tilt needs https, which GitHub Pages provides.
@@ -17,4 +18,4 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 
 Uses [three.js](https://threejs.org) r160 (MIT), inlined in `index.html`.
 
-Current build: `MECH-20261215-0158Z`
+Current build: `MECH-20261215-0252Z`
