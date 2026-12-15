@@ -11,7 +11,9 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 - **Location damage:** arms and legs have their own armor; lose an arm and its weapon goes, lose the legs and the mech crawls.
 - **Walls and keys:** walls and buildings block movement, shots and sight; coloured gates open with matching keycards.
 - **Expeditions:** a peaceful puzzle map with forests, a waterfall and a hidden cavern; no enemies and no clock.
-- **Star map:** fly the dropship between four worlds; completing every operation on a world liberates it and unlocks a permanent perk.
+- **Research:** collect ore samples for materials and spend them in the research lab on new systems.
+- **Night world:** Lumen, under three moons, with glowing forests and a search-and-rescue mission.
+- **Star map:** fly the dropship between five worlds; completing every operation on a world liberates it and unlocks a permanent perk.
 - **Worlds:** temperate basin, snow, a low-gravity airless moon and a high-gravity pressure world, each changing jump height, shell drop, cooling and visibility.
 - **Hangar:** pick your chassis (Kestrel scout, Bulwark all-round, Maul assault, each with its own weapons) and a balanced, all-scout or all-assault lance.
 - **Career:** start as a wingman taking orders from an AI lance lead, and earn merit toward Corporal (one wingman) and Lieutenant (full lance). Free play gives full command from the start.
@@ -23,4 +25,4 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 
 Uses [three.js](https://threejs.org) r160 (MIT), inlined in `index.html`.
 
-Current build: `MECH-20261215-1839Z`
+Current build: `MECH-20261215-1848Z`

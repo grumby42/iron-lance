@@ -80,7 +80,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 'use strict';
-const BUILD='MECH-20261215-1839Z', BUILT='2026-12-15 18:39:35';
+const BUILD='MECH-20261215-1848Z', BUILT='2026-12-15 18:48:25';
 const T=THREE, $=id=>document.getElementById(id);
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -106,9 +106,9 @@ const sun=new T.DirectionalLight(0xfff0d2,2.7);scene.add(sun);scene.add(sun.targ
 sun.castShadow=GFX.hi;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0004;sun.shadow.normalBias=.6;
 sun.shadow.camera.near=1;sun.shadow.camera.far=1400;
 const sky=new T.Mesh(new T.SphereGeometry(1500,24,12),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,
-  uniforms:{top:{value:new T.Color(TOP)},hor:{value:new T.Color(HOR)},sunDir:{value:SUNV}},
+  uniforms:{glow:{value:new T.Color(1,.86,.62)},top:{value:new T.Color(TOP)},hor:{value:new T.Color(HOR)},sunDir:{value:SUNV}},
   vertexShader:'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader:'uniform vec3 top;uniform vec3 hor;uniform vec3 sunDir;varying vec3 vDir;void main(){vec3 d=normalize(vDir);float h=max(d.y,0.0);vec3 c=mix(hor,top,pow(h,0.42));float s=max(dot(d,sunDir),0.0);c+=vec3(1.0,0.86,0.62)*(pow(s,500.0)*3.0+pow(s,10.0)*0.22);gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));
+  fragmentShader:'uniform vec3 top;uniform vec3 hor;uniform vec3 sunDir;uniform vec3 glow;varying vec3 vDir;void main(){vec3 d=normalize(vDir);float h=max(d.y,0.0);vec3 c=mix(hor,top,pow(h,0.42));float s=max(dot(d,sunDir),0.0);c+=glow*(pow(s,500.0)*3.0+pow(s,10.0)*0.22);gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'}));
 sky.frustumCulled=false;scene.add(sky);
 const MTN=[0x8f9ba6,0x9aa6b0,0x848f9b].map(c=>new T.MeshBasicMaterial({color:c,fog:false}));
 (function mountains(){
@@ -268,24 +268,28 @@ const ENVS={
   temperate:{name:'Temperate basin',g:1,cool:1,range:1,msl:1,basins:'river',water:0x2f6f8f,top:0x2a5fae,hor:0xb9c3c9,fog:[160,760],sun:[0xfff0d2,2.7],hemi:[0xd6e4f2,0x6a6050,2.3],mtn:[0x8f9ba6,0x9aa6b0,0x848f9b],rock:[0x77705f,0x69635a,0x827a68],note:'Standard gravity. Rivers slow you and cool you.'},
   snow:{name:'Frostline',g:1,cool:1.4,range:1,msl:1,basins:'none',water:0,hillH:1.25,top:0x5f86b8,hor:0xdfe6ec,fog:[90,560],sun:[0xf4f6ff,2.3],hemi:[0xe8f0fa,0x8a94a2,2.6],mtn:[0xcfd8e0,0xdbe2e8,0xc2ccd6],rock:[0x9aa2aa,0x858d96,0xb4bcc4],note:'Cooling +40%, short visibility, taller hills.'},
   moon:{name:'Airless moon',g:.25,cool:.7,range:1.5,msl:1.25,basins:'craters',water:0,top:0x000003,hor:0x0b0b10,fog:[600,2600],sun:[0xffffff,3.4],hemi:[0x8a8a96,0x2a2a30,.9],mtn:[0x55565c,0x4a4b50,0x606168],rock:[0x77777b,0x66666a,0x88888c],note:'Quarter gravity: huge jumps, flat long shots. Cooling -30%.'},
-  dense:{name:'Pressure world',g:1.6,cool:.85,range:.8,msl:.85,basins:'river',water:0x5a5a2a,top:0x8a5a2a,hor:0xc9a06a,fog:[60,400],sun:[0xffc890,2.2],hemi:[0xe0b080,0x5a3a22,2.0],mtn:[0xa88458,0xb08c60,0x9c7a50],rock:[0x6a4a34,0x5c3e2a,0x7a563c],note:'Gravity 1.6: short jumps, steep shell drop, thick haze.'}
+  dense:{name:'Pressure world',g:1.6,cool:.85,range:.8,msl:.85,basins:'river',water:0x5a5a2a,top:0x8a5a2a,hor:0xc9a06a,fog:[60,400],sun:[0xffc890,2.2],hemi:[0xe0b080,0x5a3a22,2.0],mtn:[0xa88458,0xb08c60,0x9c7a50],rock:[0x6a4a34,0x5c3e2a,0x7a563c],note:'Gravity 1.6: short jumps, steep shell drop, thick haze.'},
+  night:{name:'Moonlit wilds',g:1,cool:1.15,range:1,msl:1,basins:'river',water:0x16466e,top:0x02030a,hor:0x0c1526,fog:[70,560],sun:[0xa9c0ff,1.0],hemi:[0x3a4868,0x0e121c,.95],glow:[.55,.68,1],mtn:[0x141c2c,0x18223a,0x101826],rock:[0x3e4456,0x33394c,0x484f62],note:'Night under three moons. Short sight lines; glowing flora marks the forests.'}
 };
 G.env=ENVS.temperate;
 const WATER=new T.Mesh(new T.PlaneGeometry(1400,1400),new T.MeshStandardMaterial({color:0x2f6f8f,transparent:true,opacity:.74,roughness:.12,metalness:.35,depthWrite:false}));
 WATER.rotation.x=-Math.PI/2;WATER.position.y=WL;WATER.receiveShadow=true;scene.add(WATER);
 const STARS=(function(){const n=900,a=new Float32Array(n*3);for(let i=0;i<n;i++){const t=rand(6.283),y=rand(.03,1),r=Math.sqrt(1-y*y);a[i*3]=Math.cos(t)*r*1440;a[i*3+1]=y*1440;a[i*3+2]=Math.sin(t)*r*1440;}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(a,3));const p=new T.Points(g,new T.PointsMaterial({color:0xffffff,size:1.7,sizeAttenuation:false,fog:false,depthWrite:false}));p.frustumCulled=false;p.visible=false;sky.add(p);return p;})();
+const MOONS=new T.Group();[[0xf2ecd0,95,300,620,1050],[0xa9c4ff,52,-640,480,760],[0xd98a6a,30,-180,820,-900]].forEach(q=>{const m=new T.Mesh(SPH,new T.MeshBasicMaterial({color:q[0],fog:false}));m.scale.setScalar(q[1]);m.position.set(q[2],q[3],q[4]);MOONS.add(m);});MOONS.visible=false;sky.add(MOONS);
+const LAMP=new T.PointLight(0xcfe0ff,0,130,1.5);scene.add(LAMP);
 const PLANET=new T.Mesh(SPH,new T.MeshBasicMaterial({color:0x5f93c8,fog:false}));PLANET.scale.setScalar(120);PLANET.position.set(-520,560,900);PLANET.visible=false;sky.add(PLANET);
 const SNOW=(function(){const n=700,a=new Float32Array(n*3);for(let i=0;i<n;i++){a[i*3]=rand(-80,80);a[i*3+1]=rand(0,70);a[i*3+2]=rand(-80,80);}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(a,3));const p=new T.Points(g,new T.PointsMaterial({color:0xffffff,size:2.4,sizeAttenuation:false,fog:false,transparent:true,opacity:.85,depthWrite:false}));p.frustumCulled=false;p.visible=false;scene.add(p);return p;})();
 function applyEnv(key){
   const E=ENVS[key]||ENVS.temperate;key=ENVS[key]?key:'temperate';G.env=E;G.envKey=key;
-  GMAT.map=GTEX[key];
+  GMAT.map=GTEX[key]||GTEX.temperate;
   sky.material.uniforms.top.value.set(E.top);sky.material.uniforms.hor.value.set(E.hor);scene.background.set(E.hor);scene.fog.color.set(E.hor);scene.fog.near=E.fog[0];scene.fog.far=E.fog[1];
   sun.color.set(E.sun[0]);sun.intensity=E.sun[1];hemi.color.set(E.hemi[0]);hemi.groundColor.set(E.hemi[1]);hemi.intensity=E.hemi[2];
   MTN.forEach((m,i)=>m.color.set(E.mtn[i]));ROCKM.forEach((m,i)=>m.color.set(E.rock[i]));
   WATER.visible=!!E.water;if(E.water)WATER.material.color.set(E.water);
-  STARS.visible=PLANET.visible=key==='moon';SNOW.visible=key==='snow';
+  PLANET.visible=key==='moon';STARS.visible=key==='moon'||key==='night';MOONS.visible=key==='night';SNOW.visible=key==='snow';
+  const gl=E.glow||[1,.86,.62];sky.material.uniforms.glow.value.setRGB(gl[0],gl[1],gl[2]);LAMP.intensity=key==='night'?900:0;
 }
 const spdMul=u=>(u.buffH>G.t?1.4:1)*(u.wade?.72:1)*(u.legged?.4:1);
 function hgt(x,z){let h=0;const H=G.hills;for(let i=0;i<H.length;i++){const a=H[i],dx=x-a.x,dz=z-a.z,d2=dx*dx+dz*dz;if(d2<a.r2)h+=a.h*(.5+.5*Math.cos(Math.PI*Math.sqrt(d2)/a.r));}return h;}
@@ -393,7 +397,9 @@ function audioFrame(dt){
   const t=AC.currentTime;hum.hg.gain.setTargetAtTime(hv,t,.15);hum.sg.gain.setTargetAtTime(sv,t,.06);
   hum.o1.frequency.setTargetAtTime(62+k*22,t,.2);hum.o2.frequency.setTargetAtTime(93.4+k*33,t,.2);hum.so.frequency.setTargetAtTime(300+sv*4000,t,.08);
 }
-let UPL={};
+let UPL={},RD={};
+const RND=[['scanner','Ore scanner',30,'NAV markers on every ore node, at any range'],['optics','Night optics',40,'Target lock reaches 40% farther and enemies in radar range get a red marker'],['jets','Rapid jets',50,'Jump jets recharge in 1.2 s instead of 2.5 s'],
+  ['drones','Salvage drones',50,'Pick-ups and ore fly to you from 25 m away'],['plating','Reactive plating',60,'Explosions and splash do half damage to you'],['repair','Field repair',80,'Damaged arms and legs slowly repair themselves']];
 const UPG=[['armor','Armor plating','+15% armor on your mech'],['sinks','Heat sinks','+15% cooling on your mech'],['laser','Laser focus','+10% laser damage'],['cannon','Cannon loader','+10% autocannon damage'],['missile','Missile bins','+4 missile salvos'],['lance','Lance armor','+10% armor on lancemates']];
 const COST=[200,400,700];
 /* ---------- unit builders ---------- */
@@ -539,6 +545,14 @@ const TREEGEO=(function(){
   const G2=new T.BufferGeometry();G2.setAttribute('position',new T.BufferAttribute(pos,3));G2.setAttribute('normal',new T.BufferAttribute(nor,3));G2.setAttribute('color',new T.BufferAttribute(col,3));return G2;
 })();
 const TREEM=new T.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true});
+const TREEGLOW=(function(){const g=TREEGEO.clone(),c=g.attributes.color,p=g.attributes.position;for(let i=0;i<c.count;i++){const y=p.getY(i);if(y<5.1)c.setXYZ(i,.01,.02,.03);else if(y<10.5)c.setXYZ(i,.0,.12,.14);else if(y<13.2)c.setXYZ(i,.01,.26,.25);else c.setXYZ(i,.3,.1,.55);}return g;})();
+const TREEMG=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
+function plantGlow(avoid){
+  const n=380,m=new T.InstancedMesh(SPH,new T.MeshBasicMaterial({color:0xffffff}),n),col=new T.Color(),pal=[0x38e6d2,0xc46bff,0x9dff6a,0x4aa8ff];let k=0;
+  for(let i=0;i<n*3&&k<n;i++){const x=rand(-470,470),z=rand(-470,470);if(avoid(x,z,1)||inWall(x,z,3))continue;const y=hgt(x,z),s=rand(.35,1);if(y<-1)continue;
+    _tm.compose(_tv.set(x,y+s*.7,z),_tq.identity(),_ts.set(s,s*1.3,s));m.setMatrixAt(k,_tm);m.setColorAt(k,col.set(pal[Math.floor(rand(4))]));k++;}
+  m.count=k;m.frustumCulled=false;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;world.add(m);
+}
 const _tm=new T.Matrix4(),_tq=new T.Quaternion(),_tq2=new T.Quaternion(),_tv=new T.Vector3(),_ts=new T.Vector3(),_tax=new T.Vector3();
 function treeMatrix(t){
   _tq.setFromAxisAngle(UP,t.rot);
@@ -551,7 +565,8 @@ function plantTrees(avoid){
     for(let i=0;i<n;i++){const a=rand(6.283),d=Math.sqrt(rand())*sp,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;
       if(Math.abs(x)>480||Math.abs(z)>480||avoid(x,z,3)||inWall(x,z,6)||G.obs.some(o=>Math.hypot(o.x-x,o.z-z)<o.r+3))continue;
       const y=hgt(x,z);if(y<-.5)continue;G.trees.push({x,z,y,s:rand(.8,1.5),rot:rand(6.283),fall:0,dir:0});}}
-  const m=new T.InstancedMesh(TREEGEO,TREEM,Math.max(1,G.trees.length));m.count=G.trees.length;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;
+  const nt=G.envKey==='night';if(nt)plantGlow(avoid);
+  const m=new T.InstancedMesh(nt?TREEGLOW:TREEGEO,nt?TREEMG:TREEM,Math.max(1,G.trees.length));m.count=G.trees.length;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;
   G.trees.forEach((t,i)=>m.setMatrixAt(i,treeMatrix(t)));m.instanceMatrix.needsUpdate=true;world.add(m);G.treeMesh=m;
 }
 function updateTrees(dt){
@@ -571,7 +586,7 @@ function scatter(n,avoid){
     if(avoid(x,z,r))continue;
     if(G.obs.some(o=>Math.hypot(o.x-x,o.z-z)<o.r+r+16)||inWall(x,z,r+8))continue;
     rockAt(x,z,r);n--;}
-  if(G.envKey==='temperate'||G.envKey==='snow')plantTrees(avoid);
+  if(G.envKey==='temperate'||G.envKey==='snow'||G.envKey==='night')plantTrees(avoid);
 }
 function segDist(px,pz,a,b){const vx=b.x-a.x,vz=b.z-a.z,t=clamp(((px-a.x)*vx+(pz-a.z)*vz)/(vx*vx+vz*vz||1),0,1);return Math.hypot(px-a.x-vx*t,pz-a.z-vz*t);}
 
@@ -625,7 +640,7 @@ function smoke(x,y,z,size,col){
 }
 function muzzle(u){return new T.Vector3(u.pos.x,(u.isPlayer&&G.view==='cockpit')?u.eye-1.6:u.h,u.pos.z);}
 function splash(x,y,z,R,dmg,src,team){
-  for(const v of G.units){if(!v.alive||v.team===team)continue;const d=Math.hypot(v.pos.x-x,v.hc-y,v.pos.z-z)-v.hitR;if(d<R)damage(v,dmg*clamp(1-d/R,.15,1)*(v.kind==='struct'?.45:1),src);}
+  for(const v of G.units){if(!v.alive||v.team===team)continue;const d=Math.hypot(v.pos.x-x,v.hc-y,v.pos.z-z)-v.hitR;if(d<R)damage(v,dmg*clamp(1-d/R,.15,1)*(v.kind==='struct'?.45:1)*(v.isPlayer&&RD.plating?.5:1),src);}
 }
 const TANKM=new T.MeshStandardMaterial({color:0xd9822b,roughness:.55,metalness:.3});
 function fuelTank(x,z){
@@ -697,7 +712,7 @@ function fixSecs(u,frac){
     u.sec[k]=Math.min(u.secMax[k],u.sec[k]+u.secMax[k]*frac);}
 }
 function damage(u,d,src,loc){
-  if(!u.alive||(u.kind==='crystal'&&!(src&&src.isPlayer)))return;
+  if(!u.alive||(u.kind==='crystal'&&!(src&&src.isPlayer))||(u.escortee&&!u.found))return;
   if(u.boss&&u.sec){if(!(src&&src.isPlayer))d*=.4;const k=loc?hitSec(u,loc):null;
     if(!(k&&u.sec[k]>0)){let m=(u.sec.armC>0||u.sec.armL>0)?.2:1;
       if(loc){const a=u.yaw+u.twist;if((loc.x-u.pos.x)*Math.sin(a)+(loc.z-u.pos.z)*Math.cos(a)<-2*u.cls.s)m*=2;}
@@ -745,7 +760,7 @@ function revive(u,x,z,yaw){
 const PICK={
   repair:{name:'REPAIR',col:0x59e08a,all:true},ammo:{name:'AMMO',col:0xffd36b},coolant:{name:'COOLANT',col:0x6fd6ff},
   over:{name:'OVERCHARGE',col:0xd76bff,all:true,buff:'buffD',msg:'Overcharge: double damage for 20 s'},shield:{name:'SHIELD',col:0x5b8cff,all:true,buff:'buffS',msg:'Shield: half damage for 20 s'},
-  haste:{name:'HASTE',col:0xff9a3c,all:true,buff:'buffH',msg:'Haste: +40% speed for 20 s'},cache:{name:'CACHE',col:0xfff2a0,secret:true},
+  haste:{name:'HASTE',col:0xff9a3c,all:true,buff:'buffH',msg:'Haste: +40% speed for 20 s'},cache:{name:'CACHE',col:0xfff2a0,secret:true},ore:{name:'ORE',col:0x66e0ff},
   relic:{name:'RELIC',col:0x8ff0c0},
   key_red:{name:'RED KEYCARD',col:0xff3b30,all:true,key:'red'},key_blue:{name:'BLUE KEYCARD',col:0x3b82ff,all:true,key:'blue'}
 };
@@ -761,6 +776,7 @@ function takePick(p,u){
   else if(p.type==='ammo'){for(const k of u.weps)if(u.cls.wep[k].ammo!==Infinity)u.ammo[k]=u.cls.wep[k].ammo+(k==='missile'?4*(UPL.missile||0):0);say('Ammunition restocked',2.5);}
   else if(p.type==='coolant'){u.heat=0;u.shut=0;say('Coolant flush: heat cleared',2.5);}
   else if(p.type==='cache'){G.stats.secrets++;say('Secret cache found: +100 credits ('+G.stats.secrets+'/'+G.stats.secTotal+')',4);}
+  else if(p.type==='ore'){const v=Math.round(rand(8,13));G.stats.ore+=v;say('Ore sample: +'+v+' materials',2.5);}
   else if(p.type==='relic'){if(G.mission.onRelic)G.mission.onRelic(p);}
   else if(d.key){G.keys[d.key]=true;say(d.name[0]+d.name.slice(1).toLowerCase()+' acquired',4);sfx('pick');}
   else{u[d.buff]=G.t+20;if(u.isPlayer)say(d.msg,3);else if(u.team===1)say('Red picked up '+d.name.toLowerCase(),2.5);}
@@ -777,7 +793,7 @@ function updatePicks(dt){
     else for(const u of G.units){
       if(!u.alive||u.kind!=='mech')continue;
       if(!u.isPlayer&&!(d.all&&(u.team===0||d.buff)))continue;
-      if(Math.hypot(u.pos.x-p.x,u.pos.z-p.z)<u.r+4.5&&Math.abs(u.pos.y-(p.y0-3.2))<6.5&&takePick(p,u)){p.dead=true;break;}
+      if(Math.hypot(u.pos.x-p.x,u.pos.z-p.z)<u.r+4.5+(u.isPlayer&&RD.drones&&!d.secret&&p.type!=='relic'?25:0)&&Math.abs(u.pos.y-(p.y0-3.2))<6.5&&takePick(p,u)){p.dead=true;break;}
     }
     if(p.dead)world.remove(p.mesh);
     else if(d.secret&&P&&P.alive){const q=Math.hypot(P.pos.x-p.x,P.pos.z-p.z);if(q<90){p.pg=(p.pg||0)-dt;if(p.pg<=0){p.pg=.35+q/60;sfx('ping');}}}
@@ -825,7 +841,7 @@ function updateShots(dt){
 function pickTarget(u){
   let best=null,bd=1e9;
   for(const e of G.units){
-    if(!e.alive||e.team===u.team||e.team===2)continue;
+    if(!e.alive||e.team===u.team||e.team===2||(e.escortee&&!e.found))continue;
     let d=d2(u,e);if(d>u.sensor)continue;
     if(!e.armed)d+=140;
     if(d<bd){bd=d;best=e;}
@@ -856,6 +872,15 @@ function heatTick(u,dt){
 }
 function updateAI(u,dt){
   if(u.kind==='struct')return;
+  if(u.kind==='truck'&&u.escortee){
+    if(!u.found)return;
+    const S=G.mission.ship;let L=null,bd=1e9;for(const v of G.lance)if(v.alive){const d=d2(u,v);if(d<bd){bd=d;L=v;}}
+    const ds=Math.hypot(S.x-u.pos.x,S.z-u.pos.z);
+    if(ds<30){u.arrived=true;u.alive=false;u.mesh.visible=false;say(u.name+' is aboard the lifeboat');sfx('pick');return;}
+    let tx=S.x,tz=S.z;if(L&&ds>150){if(bd<16)return;tx=L.pos.x;tz=L.pos.z;}
+    const dd=angDiff(Math.atan2(tx-u.pos.x,tz-u.pos.z),u.yaw);u.yaw+=clamp(dd,-1.8*dt,1.8*dt);const sp=11*Math.max(.2,Math.cos(dd))*(u.wade?.72:1);
+    u.pos.x+=Math.sin(u.yaw)*sp*dt;u.pos.z+=Math.cos(u.yaw)*sp*dt;collide(u);return;
+  }
   if(u.kind==='truck'){
     const wp=u.route[u.wp];if(!wp)return;
     const dx=wp.x-u.pos.x,dz=wp.z-u.pos.z,d=Math.hypot(dx,dz);
@@ -1068,7 +1093,7 @@ const aimDir=new T.Vector3();
 function updatePlayer(p,dt){
   const inp=getInput();
   p.jcd=Math.max(0,(p.jcd||0)-dt);
-  if((held.jump||keys.ShiftLeft||keys.KeyJ)&&!(p.alt>0)&&p.jcd<=0&&p.shut<=0&&!p.legged){p.vy=26*(p.cls.jump||1)*G.perk.jump;p.alt=.01;p.jcd=2.5;p.heat+=10;sfx('missile');for(let i=0;i<4;i++)smoke(p.pos.x+rand(-3,3),p.pos.y+1,p.pos.z+rand(-3,3),2.5);}
+  if((held.jump||keys.ShiftLeft||keys.KeyJ)&&!(p.alt>0)&&p.jcd<=0&&p.shut<=0&&!p.legged){p.vy=26*(p.cls.jump||1)*G.perk.jump;p.alt=.01;p.jcd=RD.jets?1.2:2.5;p.heat+=10;sfx('missile');for(let i=0;i<4;i++)smoke(p.pos.x+rand(-3,3),p.pos.y+1,p.pos.z+rand(-3,3),2.5);}
   if(p.shut<=0){
     p.yaw-=inp.turn*p.cls.turn*(p.legged?.6:1)*dt;
     const ts=p.cls.speed*spdMul(p)*(inp.thr>=0?inp.thr:inp.thr*.55);p.spd+=clamp(ts-p.spd,-28*dt,18*dt);
@@ -1081,7 +1106,7 @@ function updatePlayer(p,dt){
   let best=null,ba=.2,bdist=0;
   for(const u of G.units){
     if(!u.alive||(u.team!==1&&u.kind!=='tank'&&u.kind!=='crystal'))continue;
-    _d.set(u.pos.x-p.pos.x,u.hc-p.eye,u.pos.z-p.pos.z);const d=_d.length();if(d>430)continue;
+    _d.set(u.pos.x-p.pos.x,u.hc-p.eye,u.pos.z-p.pos.z);const d=_d.length();if(d>(RD.optics?600:430))continue;
     const ang=Math.acos(clamp(_d.dot(aimDir)/d,-1,1))+(u.kind==='tank'?.1:0);if(ang<ba){ba=ang;best=u;bdist=d;}
   }
   if(best!==G.pt){G.pt=best;G.lock=0;}
@@ -1139,7 +1164,7 @@ function applyLeadGoal(){
 }
 const foe=(cls,x,z,order,yaw)=>{const u=mech(cls,1,clamp(x,-475,475),clamp(z,-475,475),null,{yaw:yaw||Math.PI});u.order=order||{type:'guard',x:u.pos.x,z:u.pos.z,leash:190};return u;};
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
-const PACKS=[['basin','Basin Campaign','Mixed objectives. A balanced lance fits best.'],['scout','Fast Movers','Scout pack: timed missions where speed beats armor.'],['assault','Heavy Metal','Assault pack: fortified targets where armor and firepower win.'],['explore','Expeditions','Peaceful exploration with puzzles. No enemies and no clock.'],['skirmish','Skirmish: Red vs Blue','Four on four against an AI team. Everyone respawns, including you.']];
+const PACKS=[['basin','Basin Campaign','Mixed objectives. A balanced lance fits best.'],['scout','Fast Movers','Scout pack: timed missions where speed beats armor.'],['assault','Heavy Metal','Assault pack: fortified targets where armor and firepower win.'],['night','Night Operations','Moonlit missions on Lumen, where the forests glow.'],['explore','Expeditions','Peaceful exploration with puzzles. No enemies and no clock.'],['skirmish','Skirmish: Red vs Blue','Four on four against an AI team. Everyone respawns, including you.']];
 const DIFF={relaxed:{dmg:.55,time:1.5,regen:true},standard:{dmg:1,time:1,regen:false},veteran:{dmg:1.3,time:1,regen:false}};
 const hostilesLeft=f=>G.units.filter(u=>u.alive&&u.team===1&&(!f||f(u))).length;
 function padMark(x,z,r){const m=new T.Mesh(CYL,new T.MeshBasicMaterial({color:0x8ff0c0,transparent:true,opacity:.35,depthWrite:false}));m.scale.set(r,.3,r);m.position.set(x,.2,z);world.add(m);
@@ -1515,13 +1540,44 @@ MISSIONS.push(
   navs(){if(this.n>=5)return[{x:0,z:this.gate.open?0:-45}];const n=[];for(const k in this.sites)if(!this.done[k])n.push(this.sites[k]);if(!this.done.crystals)for(const c of this.cr)if(!c.lit)n.push({x:c.pos.x,z:c.pos.z});return n;},
   leadGoal(){return null;}
 });
-const MENV={valley:'temperate',goliath:'snow',vault:'temperate',strike:'temperate',escort:'temperate',hold:'snow',sweep:'temperate',recon:'moon',raid:'moon',breach:'dense',anvil:'dense',ctf:'snow',koth:'temperate',tdm:'moon'};
+function dropship(x,z){
+  const g=new T.Group();box(g,16,7,30,M.metal,0,8,0);box(g,11,5,9,M.metal,0,8.5,18);box(g,7,2.4,4,M.glass,0,10.4,21.5);box(g,40,1.4,11,M.dark,0,9,-3);box(g,3,9,7,M.dark,0,15,-12);
+  for(const sx of[-1,1]){cylR(g,2.6,9,M.dark,sx*11,9,-9,'z');box(g,1.2,5,1.2,M.dark,sx*6,2.5,9);box(g,1.2,5,1.2,M.dark,sx*6,2.5,-10);const l=new T.Mesh(SPH,M.lamp);l.scale.setScalar(.9);l.position.set(sx*19.5,9.2,-3);g.add(l);}
+  g.position.set(x,0,z);world.add(g);G.obs.push({x,z,r:15,h:16,y:-2});
+}
+MISSIONS.push(
+{id:'rescue',pack:'night',tag:'SEARCH AND RESCUE · NIGHT',name:'Last Light',brief:'A survey ship went down in the glowing forests of Lumen. Three survivor crawlers are out there, each beside a flashing white strobe. Reach one and it follows the nearest mech in your lance. Lead them back to the lifeboat at your start point. Raiders are hunting them too. Bring home at least two.',
+  setup(){
+    this.ship={x:0,z:-455};dropship(0,-455);padMark(0,-455,30);spawnLance(0,-395,0);
+    this.sv=[[-330+rand(-30,30),150+rand(-40,40)],[320+rand(-30,30),50+rand(-40,40)],[40+rand(-50,50),385]].map((q,i)=>{const u=truck(q[0],q[1],'Survivor '+(i+1),[]);u.escortee=true;u.found=false;u.yaw=rand(6.28);
+      const s=pylon(q[0]+7,q[1],0xffffff,15);G.anim.push(()=>{s.mat.emissiveIntensity=u.alive&&!u.arrived?((G.t*1.1+i*.37)%1<.12?5:.1):.05;});return u;});
+    foe('light',-150,-60,{type:'patrol',pts:[{x:-220,z:-80},{x:220,z:-40}],i:1});foe('light',120,220,{type:'patrol',pts:[{x:200,z:260},{x:-200,z:240}],i:0});
+    foe('medium',this.sv[0].pos.x+60,this.sv[0].pos.z+40);foe('medium',this.sv[2].pos.x-70,this.sv[2].pos.z-30);
+    scatter(34,(x,z,r)=>Math.hypot(x,z+430)<110||this.sv.some(u=>Math.hypot(x-u.pos.x,z-u.pos.z)<45));
+  },
+  update(){
+    for(const u of this.sv){if(!u.alive||u.found)continue;
+      if(G.lance.some(v=>v.alive&&d2(u,v)<28)){u.found=true;say(u.name+' found. It will follow the nearest mech: lead it to the lifeboat.',6);sfx('pick');
+        for(const c of['light','medium']){const a=rand(6.28),e=foe(c,u.pos.x+Math.cos(a)*270,u.pos.z+Math.sin(a)*270);e.order={type:'attack',target:u};e.sensor=180;}
+        say('Raiders have picked up the signal',4);sfx('warn');}}
+    const home=this.sv.filter(u=>u.arrived).length,lost=this.sv.filter(u=>!u.alive&&!u.arrived).length;
+    if(lost>=2)end(false,'Too many survivors were lost.');else if(home>=2&&(home+lost===3||(!this.sv.some(u=>u.alive&&u.found)&&Math.hypot(G.player.pos.x-this.ship.x,G.player.pos.z-this.ship.z)<60)))end(true,home+' of 3 survivors are aboard the lifeboat.');
+  },
+  obj(){const f=this.sv.filter(u=>u.found).length,home=this.sv.filter(u=>u.arrived).length,lost=this.sv.filter(u=>!u.alive&&!u.arrived).length;return'Survivors: '+f+'/3 found · '+home+' aboard · '+lost+' lost'+(home>=2?' · return to the lifeboat to lift off, or find the last one':' (need 2) · look for the white strobes');},
+  navs(){return this.sv.some(u=>u.alive&&u.found)||this.sv.filter(u=>u.arrived).length>=2?[this.ship]:[];},
+  leadGoal(L){const e=leadHunt(L,170,null);if(e)return e;
+    if(this.sv.some(u=>u.alive&&u.found))return{type:'move',x:this.ship.x,z:this.ship.z+50,label:'Escort the survivors to the lifeboat'};
+    let b=null,bd=1e9;for(const u of this.sv)if(u.alive&&!u.found){const d=d2(L,u);if(d<bd){bd=d;b=u;}}
+    return b?{type:'move',x:b.pos.x,z:b.pos.z-12,label:'Search for the next strobe'}:null;}
+});
+const MENV={rescue:'night',valley:'temperate',goliath:'snow',vault:'temperate',strike:'temperate',escort:'temperate',hold:'snow',sweep:'temperate',recon:'moon',raid:'moon',breach:'dense',anvil:'dense',ctf:'snow',koth:'temperate',tdm:'moon'};
 MISSIONS.forEach(m=>{m.pack=m.pack||'basin';m.env=MENV[m.id]||'temperate';if(m.id==='recon'||m.id==='raid')m.timed=true;});MISSIONS[0].navs=function(){return this.phase===2?[this.lz]:[];};
 const PLANETS=[
   {key:'temperate',name:'Orrin',x:140,y:98,r:23,col:'#7fa36a',perk:'+10% salvage credits on every mission'},
   {key:'moon',name:'Pale',x:214,y:44,r:10,col:'#a4a4aa',perk:'+15% jump height'},
-  {key:'snow',name:'Halvard',x:368,y:92,r:19,col:'#e3ebf2',perk:'+10% cooling'},
-  {key:'dense',name:'Vesper',x:548,y:94,r:27,col:'#c98a4a',perk:'+8% armor on your mech'}];
+  {key:'snow',name:'Halvard',x:345,y:92,r:19,col:'#e3ebf2',perk:'+10% cooling'},
+  {key:'night',name:'Lumen',x:462,y:86,r:16,col:'#3fd8c8',perk:'+20% materials from ore'},
+  {key:'dense',name:'Vesper',x:570,y:96,r:26,col:'#c98a4a',perk:'+8% armor on your mech'}];
 const missionsOn=k=>MISSIONS.filter(m=>m.env===k&&m.pack!=='skirmish'&&m.pack!=='explore');
 const libOf=(sv,k)=>{const l=missionsOn(k);return l.length>0&&l.every(m=>sv[m.id]);};
 function starMap(sv,loc){
@@ -1541,9 +1597,9 @@ function end(win,text){if(G.result)return;G.result={win,text};G.endT=2.6;say(win
 function startMission(m){
   initAudio();
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}).catch(()=>{});}catch(e){}
-  world.clear();const sv0=loadSave();UPL=Object.assign({},sv0.up);
+  world.clear();const sv0=loadSave();UPL=Object.assign({},sv0.up);RD=Object.assign({},sv0.rd);
   Object.assign(G,{state:'play',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],marks:[],paused:false,flash:0,pt:null,lock:0,endT:0,result:null,mission:m,zoom:230,load:{chassis:CLS[sv0.chassis]?sv0.chassis:'medium',comp:COMP[sv0.comp]?sv0.comp:'balanced'},career:sv0.mode!=='free',cmd:sv0.mode!=='free'&&!m.fullCmd?rankOf(sv0.merit||0):2,comp:{t:0,ok:0,tdmg:0},lead:null,hadLead:false,orderText:'',orderMark:null,leadT:0,inPos:true,
-    stats:{shots:0,hits:0,dealt:0,taken:0,kills:0,pk:0,secrets:0,secTotal:0},picks:[],spawners:[],hills:[],walls:[],keys:{},boss:null,trees:[],treeMesh:null,anim:[]});
+    stats:{shots:0,hits:0,dealt:0,taken:0,kills:0,pk:0,secrets:0,secTotal:0,ore:0},picks:[],spawners:[],hills:[],walls:[],keys:{},boss:null,trees:[],treeMesh:null,anim:[]});
   applyEnv(ENVS[sv0.env]?sv0.env:m.env);
   G.perk={cool:libOf(sv0,'snow')?1.1:1,jump:libOf(sv0,'moon')?1.15:1,armor:libOf(sv0,'dense')?1.08:1,cr:libOf(sv0,'temperate')?1.1:1};
   const df=DIFF[sv0.diff]||DIFF.relaxed;G.dmgIn=df.dmg;G.regen=df.regen;
@@ -1551,7 +1607,7 @@ function startMission(m){
   buildTerrain();for(const u of G.units){settle(u);u.mesh.position.copy(u.pos);}
   if(m.timed)m.left*=df.time;
   if(m.pack==='skirmish')for(const sp of[['over',-210,0],['shield',210,0],['haste',0,170],['repair',0,-170],['repair',-120,-260],['repair',120,260]])G.spawners.push({type:sp[0],x:sp[1],z:sp[2],t:sp[0]==='repair'?5:20,pick:null});
-  else hideCaches(2);
+  else{hideCaches(2);const c=G.obs.filter(o=>!inWall(o.x,o.z+o.r+6,4)&&hgt(o.x,o.z+o.r+6)>-.5);for(let i=0;i<6&&c.length;i++){const o=c.splice(Math.floor(rand(c.length)),1)[0];addPick('ore',clamp(o.x,-480,480),clamp(o.z+o.r+6,-480,480));}}
   $('menu').classList.add('hide');$('top').classList.remove('hide');$('bPause').classList.remove('on');
   setView('cockpit');say(m.name+': '+m.obj(),6);say(G.env.name+'. '+G.env.note,9);if(G.lead)say('You are wingman to '+G.lead.name+'. Follow the orders line.',7);
 }
@@ -1559,7 +1615,7 @@ function startMission(m){
 /* ---------- menus ---------- */
 function loadSave(){try{return JSON.parse(localStorage.getItem('ironlance.v1'))||{};}catch(e){return{};}}
 function storeSave(s){try{localStorage.setItem('ironlance.v1',JSON.stringify(s));}catch(e){}}
-const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.5 expeditions</div>';
+const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.6 night and research</div>';
 function showMenu(){
   G.state='menu';$('top').classList.add('hide');$('fire').classList.add('hide');$('cmd').classList.add('hide');$('menu').classList.remove('hide');
   const sv=loadSave(),loc=ENVS[sv.loc]?sv.loc:'temperate',PL=PLANETS.find(p=>p.key===loc),all=!!sv.showAll,free=sv.mode==='free';
@@ -1569,7 +1625,7 @@ function showMenu(){
     (()=>{const mer=sv.merit||0,rk=rankOf(mer),free=sv.mode==='free';return'<div class="rank"><b>'+(free?'Free play':'Rank: '+RANKS[rk][0])+'</b> · '+(free?'Full lance command, no merit earned.':RANKS[rk][2]+' Merit '+mer+(rk<2?' / '+RANKS[rk+1][1]+' for '+RANKS[rk+1][0]:''))+
       ' <label>Mode <select id="pMode"><option value="career">Career</option><option value="free">Free play</option></select></label></div>';})()+
     '<div class="rank"><b>Hangar</b> · <label>Your mech <select id="pCh"><option value="light">Kestrel (scout)</option><option value="medium">Bulwark (all-round)</option><option value="heavy">Maul (assault)</option></select></label>'+
-    '<label> World <select id="pEnv"><option value="">Mission default</option><option value="temperate">Temperate basin</option><option value="snow">Frostline (snow)</option><option value="moon">Airless moon (low gravity)</option><option value="dense">Pressure world (high gravity)</option></select></label>'+
+    '<label> World <select id="pEnv"><option value="">Mission default</option><option value="temperate">Temperate basin</option><option value="snow">Frostline (snow)</option><option value="moon">Airless moon (low gravity)</option><option value="night">Moonlit wilds (night)</option><option value="dense">Pressure world (high gravity)</option></select></label>'+
     '<label> Difficulty <select id="pDiff"><option value="relaxed">Relaxed: 45% less damage, armor regenerates, longer timers</option><option value="standard">Standard</option><option value="veteran">Veteran: 30% more damage</option></select></label>'+
     '<label> Lance <select id="pComp"><option value="balanced">Balanced: Kestrel, Bulwark, Maul</option><option value="scout">Scout: three Kestrels</option><option value="assault">Assault: three Mauls</option></select></label>'+
     '<table class="spec"><tr><td>Kestrel</td><td>90 kph · armor 125 · pulse laser, light cannon, no missiles · long-range radar</td></tr><tr><td>Bulwark</td><td>65 kph · armor 210 · laser, autocannon, 4-missile salvos</td></tr><tr><td>Maul</td><td>45 kph · armor 320 · heavy laser, heavy cannon, 6-missile salvos</td></tr></table></div>'+
@@ -1581,7 +1637,10 @@ function showMenu(){
          (MISSIONS.some(m=>m.env===loc&&m.pack==='skirmish')?'<h2 class="pk">Skirmish on '+PL.name+' <span>Red vs blue, optional</span></h2><div class="cards">'+MISSIONS.map((m,i)=>m.env!==loc||m.pack!=='skirmish'?'':card(m,i)).join('')+'</div>':''))+
     '<div class="shop"><h2>Refit bay · '+(sv.cr||0)+' credits</h2><div class="cards">'+
     UPG.map(u=>{const lv=(sv.up&&sv.up[u[0]])||0;return'<div class="card sm"><b>'+u[1]+'</b> · Lv '+lv+'/3<p>'+u[2]+' per level</p><button data-up="'+u[0]+'"'+(lv>=3||(sv.cr||0)<COST[lv]?' disabled':'')+'>'+(lv>=3?'Maxed':'Buy · '+COST[lv]+' cr')+'</button></div>';}).join('')+
-    '</div><div class="sub" style="margin:6px 0 0">Win missions and destroy enemies to earn salvage credits.</div></div><div class="help"><b>Cockpit, touch:</b> left thumb drives (up/down throttle, left/right turns the legs). Drag on the right to twist the torso and aim. Hold a weapon button to fire; the top one is your class special (Kestrel scatter gun, Bulwark splash rocket, Maul piercing beam). Missiles need a lock: keep the reticle on a target until the ring closes.<br>'+
+    '</div><div class="sub" style="margin:6px 0 0">Win missions and destroy enemies to earn salvage credits.</div></div>'+
+    '<div class="shop"><h2>Research lab · '+(sv.mat||0)+' materials</h2><div class="cards">'+
+    RND.map(r=>{const has=sv.rd&&sv.rd[r[0]];return'<div class="card sm"><b>'+r[1]+'</b><p>'+r[3]+'</p><button data-rd="'+r[0]+'"'+(has||(sv.mat||0)<r[2]?' disabled':'')+'>'+(has?'Researched':'Research · '+r[2]+' materials')+'</button></div>';}).join('')+
+    '</div><div class="sub" style="margin:6px 0 0">Collect blue ore samples beside rocks on any non-skirmish mission. You keep what you collect even if the mission fails.</div></div><div class="help"><b>Cockpit, touch:</b> left thumb drives (up/down throttle, left/right turns the legs). Drag on the right to twist the torso and aim. Hold a weapon button to fire; the top one is your class special (Kestrel scatter gun, Bulwark splash rocket, Maul piercing beam). Missiles need a lock: keep the reticle on a target until the ring closes.<br>'+
     '<b>Tilt:</b> tap TILT in a mission, then lean the phone forward to walk and roll it like a wheel to turn, which leaves both thumbs for aiming and weapons. Needs an https page on a phone.<br>'+
     '<b>Rank:</b> in Career you start as a wingman. Follow the ORDERS line and stay near the lead (white marker) to earn merit; Corporal commands one wingman, Lieutenant the whole lance. If the lead falls, command passes to you for that mission.<br><b>Map:</b> tap MAP. Pick lancemates with the chips, tap ground to move, tap an enemy to attack, FORM UP to bring them back. Your own mech fights on autopilot while you are in the map.<br>'+
     '<b>Keyboard:</b> WASD drive, mouse drag or Q/E aim, Space or 1 laser, 2 cannon, 3 missiles, Tab switches view, P pauses.<br>'+
@@ -1589,6 +1648,7 @@ function showMenu(){
     '<b>Jump jets:</b> JUMP (or Shift) hops you over rocks and onto crests. Height depends on the world: about 11 m normally, 45 m on the moon, 7 m on the pressure world.<br>'+
     '<b>Ballistics:</b> shells and rockets drop with gravity. The small amber tick under the reticle shows where a cannon shell lands at your target\'s range; put the tick on the target.<br>'+
     '<b>Map:</b> contour lines every 4 m (bold every 20 m), warm tint for high ground, blue for water and basins.<br>'+
+    '<b>Research:</b> blue ore samples sit beside rocks on every non-skirmish mission. They pay materials, which the research lab below the refit bay turns into new systems.<br>'+
     '<b>Expeditions:</b> peaceful maps with puzzles. Green NAV markers point at unsolved sites, and each site explains itself when you get close. Trees fall over when you walk into them.<br>'+
     '<b>Boss:</b> the Dreadnought has a bar at the top of the screen. Its core takes 20% damage while it has an arm left, and double from behind.<br>'+
     '<b>Location damage:</b> every mech has separate armor on its cannon arm, laser arm and legs. Shoot an arm off and that weapon is gone; cripple the legs and the mech crawls. The same applies to you: the small figure by your armor bar shows what you have left, and a repair kit brings lost systems back.<br>'+
@@ -1609,6 +1669,8 @@ function showMenu(){
   $('pDiff').value=DIFF[sv.diff]?sv.diff:'relaxed';$('pDiff').addEventListener('change',e=>{const s2=loadSave();s2.diff=e.target.value;storeSave(s2);});
   $('pCh').value=CLS[sv.chassis]?sv.chassis:'medium';$('pComp').value=COMP[sv.comp]?sv.comp:'balanced';
   $('pCh').addEventListener('change',e=>{const s2=loadSave();s2.chassis=e.target.value;storeSave(s2);});$('pComp').addEventListener('change',e=>{const s2=loadSave();s2.comp=e.target.value;storeSave(s2);});
+  $('menuIn').querySelectorAll('button[data-rd]').forEach(b=>b.addEventListener('click',()=>{
+    const s2=loadSave(),r=RND.find(q=>q[0]===b.dataset.rd);s2.rd=s2.rd||{};if(s2.rd[r[0]]||(s2.mat||0)<r[2])return;s2.mat-=r[2];s2.rd[r[0]]=true;storeSave(s2);const y=$('menu').scrollTop;showMenu();$('menu').scrollTop=y;}));
   $('pAll').addEventListener('change',e=>{const s2=loadSave();s2.showAll=e.target.checked;storeSave(s2);showMenu();});
   $('menuIn').querySelectorAll('g[data-pl]').forEach(g=>g.addEventListener('click',()=>{
     const k=g.dataset.pl,s2=loadSave();if(k===(ENVS[s2.loc]?s2.loc:'temperate'))return;s2.seen=s2.seen||{temperate:true};
@@ -1635,6 +1697,7 @@ function showDebrief(){
     mer=(r.win?120:20)+s.kills*8+(G.hadLead?Math.round(70*G.comp.ok/Math.max(1,G.comp.t))+Math.min(40,Math.round(G.comp.tdmg/10)):nSurv*20);if(!r.win)mer=Math.round(mer*.4);
     const r0=rankOf(sv.merit||0);sv.merit=(sv.merit||0)+mer;const r1=rankOf(sv.merit);if(r1>r0)promo=' · PROMOTED to '+RANKS[r1][0];
   }
+  const mats=Math.round(s.ore*(libOf(sv,'night')?1.2:1));sv.mat=(sv.mat||0)+mats;
   sv.cr=(sv.cr||0)+earned;storeSave(sv);
   G.state='debrief';$('top').classList.add('hide');$('fire').classList.add('hide');$('cmd').classList.add('hide');$('menu').classList.remove('hide');
   const surv=G.lance.filter(u=>u.alive&&!u.isPlayer).map(u=>u.name);
@@ -1646,6 +1709,7 @@ function showDebrief(){
     '<tr><td>Damage dealt / taken</td><td>'+Math.round(s.dealt)+' / '+Math.round(s.taken)+'</td></tr>'+
     '<tr><td>Your armor remaining</td><td>'+Math.round(100*G.player.hp/G.player.maxhp)+'%</td></tr>'+
     '<tr><td>Lancemates standing</td><td>'+(surv.length?surv.join(', '):'none')+'</td></tr>'+
+    '<tr><td>Materials collected</td><td>'+mats+' (total '+sv.mat+')</td></tr>'+
     (s.secTotal?'<tr><td>Secret caches found</td><td>'+s.secrets+' of '+s.secTotal+'</td></tr>':'')+
     '<tr><td>Salvage earned</td><td>'+earned+' credits (total '+sv.cr+')</td></tr>'+(libMsg?'<tr><td>Campaign</td><td><b class="win">'+libMsg+'</b></td></tr>':'')+
     (G.career?(G.hadLead?'<tr><td>Time in position</td><td>'+Math.round(100*G.comp.ok/Math.max(1,G.comp.t))+'%</td></tr>':'')+'<tr><td>Merit earned</td><td>'+mer+' (total '+sv.merit+')<b class="win">'+promo+'</b></td></tr>':'')+'</table>'+
@@ -1687,6 +1751,7 @@ function update(dt){
       if(G.keys[w.gate]){w.open=true;say(w.gate[0].toUpperCase()+w.gate.slice(1)+' gate opening',3);sfx('restart');break;}
       if(u.isPlayer&&d<27&&G.t-(w.msgT===undefined?-9:w.msgT)>4){w.msgT=G.t;say('This gate needs the '+w.gate+' keycard',3);sfx('nolock');}}
   }
+  if(RD.repair&&p.alive&&p.sec)for(const k in p.sec)if(p.sec[k]>0&&p.sec[k]<p.secMax[k])p.sec[k]=Math.min(p.secMax[k],p.sec[k]+p.secMax[k]*.012*dt);
   if(G.regen&&p.alive&&G.t-(p.lastHitT===undefined?-99:p.lastHitT)>6)p.hp=Math.min(p.maxhp,p.hp+p.maxhp*.015*dt);
   if(G.flash>0)G.flash-=dt;
   if(G.lead&&G.lead.alive&&!G.result&&p.alive){
@@ -1720,6 +1785,7 @@ function placeCamera(){
   sun.target.position.set(fx,0,fz);sun.position.set(fx+SUNV.x*600,SUNV.y*600,fz+SUNV.z*600);
   const sc=sun.shadow.camera;if(sc.right!==S){sc.left=-S;sc.right=S;sc.top=S;sc.bottom=-S;sc.updateProjectionMatrix();}
   sky.position.copy(cam.position);
+  if(LAMP.intensity>0&&G.player){const P=G.player,a=P.yaw+P.twist;LAMP.position.set(P.pos.x+Math.sin(a)*14,P.pos.y+11,P.pos.z+Math.cos(a)*14);}
   if(GMAT.userData.sh)GMAT.userData.sh.uniforms.uTopo.value=(G.state==='play'&&G.view==='command')?1:0;
   if(SNOW.visible){SNOW.position.set(cam.position.x,cam.position.y-28,cam.position.z);const a=SNOW.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-.27,x=a.getX(i)+.06;if(y<0)y+=70;if(x>80)x-=160;a.setY(i,y);a.setX(i,x);}a.needsUpdate=true;}
 }
@@ -1731,6 +1797,7 @@ function doll(u,x,y,k){
   hx.fillStyle=c(f('legs'));hx.fillRect(x+7*k,y+13.5*k,4*k,10*k);hx.fillRect(x+13*k,y+13.5*k,4*k,10*k);
 }
 const hpCol=f=>f>.5?'#8ff0c0':f>.25?'#ffd36b':'#ff7a5c';
+function navList(){const n=G.mission.navs?G.mission.navs():[];return RD.scanner?n.concat(G.picks.filter(k=>k.type==='ore')):n;}
 function drawHUD(){
   hx.clearRect(0,0,W,H);hx.shadowColor='rgba(0,0,0,.8)';hx.shadowOffsetX=1;hx.shadowOffsetY=1;hx.shadowBlur=0;
   if(G.state!=='play')return;
@@ -1756,6 +1823,7 @@ function drawHUD(){
     }
     {const wc=p.cls.wep.cannon;if(wc){const d=G.pt&&G.pt.alive?Math.max(30,Math.hypot(G.pt.pos.x-p.pos.x,G.pt.pos.z-p.pos.z)):200,tt=d/wc.speed,px=(.5*DROP*G.env.g*tt*tt/d)/(cam.fov*Math.PI/180)*H;
       hx.strokeStyle='#ffd36b';hx.lineWidth=1.5;hx.beginPath();hx.moveTo(cx-7,cy+px);hx.lineTo(cx+7,cy+px);hx.stroke();hx.font='10px system-ui,sans-serif';hx.fillStyle='#ffd36b';hx.textAlign='left';hx.fillText(wc.tag,cx+10,cy+px);hx.font='600 '+fs+'px system-ui,sans-serif';}}
+    if(RD.optics)for(const u of G.units){if(!u.alive||u.team!==1||u===G.pt||Math.hypot(u.pos.x-p.pos.x,u.pos.z-p.pos.z)>p.cls.radar)continue;const q=proj(u.pos.x,u.hc+u.hitR+2,u.pos.z);if(q){hx.fillStyle='#ff5a3c';hx.beginPath();hx.moveTo(q.x,q.y);hx.lineTo(q.x-5,q.y-8);hx.lineTo(q.x+5,q.y-8);hx.fill();}}
     // reticle
     hx.strokeStyle='#8ff0c0';hx.lineWidth=2;hx.beginPath();
     hx.moveTo(cx-18,cy);hx.lineTo(cx-6,cy);hx.moveTo(cx+6,cy);hx.lineTo(cx+18,cy);hx.moveTo(cx,cy-18);hx.lineTo(cx,cy-6);hx.moveTo(cx,cy+6);hx.lineTo(cx,cy+18);hx.stroke();
@@ -1773,7 +1841,7 @@ function drawHUD(){
       hx.fillStyle=u.team===2?(u===G.pt?'#ffd36b':'#ff9a3c'):u.team?(u===G.pt?'#ffd36b':'#ff5a3c'):(u===G.lead?'#ffffff':u.kind==='mech'?'#6fb7ff':'#8ff0c0');
       const s=u.kind==='struct'?5:u.kind==='mech'?4:3;hx.fillRect(rx+bx*R*.94-s/2,ry-by*R*.94-s/2,s,s);
     }
-    if(G.mission.navs)for(const n of G.mission.navs()){const dx=n.x-p.pos.x,dz=n.z-p.pos.z;let bx=(dx*-f.z+dz*f.x)/RR,by=(dx*f.x+dz*f.z)/RR;const l=Math.hypot(bx,by);if(l>1){bx/=l;by/=l;}
+    for(const n of navList()){const dx=n.x-p.pos.x,dz=n.z-p.pos.z;let bx=(dx*-f.z+dz*f.x)/RR,by=(dx*f.x+dz*f.z)/RR;const l=Math.hypot(bx,by);if(l>1){bx/=l;by/=l;}
       hx.strokeStyle='#8ff0c0';hx.lineWidth=2;hx.strokeRect(rx+bx*R*.94-4,ry-by*R*.94-4,8,8);
       const q=proj(n.x,hgt(n.x,n.z)+18,n.z);if(q){hx.fillStyle='#8ff0c0';hx.textAlign='center';hx.fillText('NAV '+Math.round(Math.hypot(dx,dz))+'m',q.x,q.y);}}
     for(const k of G.picks){if(PICK[k.type].secret)continue;const dx=k.x-p.pos.x,dz=k.z-p.pos.z,dd=Math.hypot(dx,dz);let bx=(dx*-f.z+dz*f.x)/RR,by=(dx*f.x+dz*f.z)/RR;if(Math.hypot(bx,by)<=1){hx.fillStyle='#'+PICK[k.type].col.toString(16).padStart(6,'0');hx.beginPath();hx.arc(rx+bx*R*.94,ry-by*R*.94,2.5,0,7);hx.fill();}
@@ -1813,7 +1881,7 @@ function drawHUD(){
       bar(q.x-w/2,q.y-4,w,6,u.hp/u.maxhp,u.team?'#ff7a5c':hpCol(u.hp/u.maxhp));
       hx.textAlign='center';hx.fillStyle=u.team?'#ffb8a6':(u.isPlayer?'#8ff0c0':'#cfe4ff');hx.fillText(u.isPlayer?'YOU':u.name,q.x,q.y-fs*.9);
     }
-    if(G.mission.navs)for(const n of G.mission.navs()){const q=proj(n.x,hgt(n.x,n.z)+1,n.z);if(q){hx.strokeStyle='#8ff0c0';hx.lineWidth=2;hx.strokeRect(q.x-9,q.y-9,18,18);hx.fillStyle='#8ff0c0';hx.textAlign='center';hx.fillText('NAV',q.x,q.y-18);}}
+    for(const n of navList()){const q=proj(n.x,hgt(n.x,n.z)+1,n.z);if(q){hx.strokeStyle='#8ff0c0';hx.lineWidth=2;hx.strokeRect(q.x-9,q.y-9,18,18);hx.fillStyle='#8ff0c0';hx.textAlign='center';hx.fillText('NAV',q.x,q.y-18);}}
     for(const m of G.marks){const q=proj(m.x,hgt(m.x,m.z)+1,m.z);if(q){hx.strokeStyle=m.c;hx.lineWidth=2;hx.beginPath();hx.arc(q.x,q.y,10+(1.2-m.t)*22,0,7);hx.stroke();}}
   }
   if(G.boss&&G.boss.alive){const B=G.boss,bw=Math.min(W*.26,230),bx=W-12-bw,by=H*.035+74;
