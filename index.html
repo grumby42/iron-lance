@@ -80,7 +80,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 'use strict';
-const BUILD='MECH-20261215-1128Z', BUILT='2026-12-15 11:28:34';
+const BUILD='MECH-20261215-1137Z', BUILT='2026-12-15 11:37:17';
 const T=THREE, $=id=>document.getElementById(id);
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -284,7 +284,7 @@ function applyEnv(key){
   WATER.visible=!!E.water;if(E.water)WATER.material.color.set(E.water);
   STARS.visible=PLANET.visible=key==='moon';SNOW.visible=key==='snow';
 }
-const spdMul=u=>(u.buffH>G.t?1.4:1)*(u.wade?.72:1);
+const spdMul=u=>(u.buffH>G.t?1.4:1)*(u.wade?.72:1)*(u.legged?.4:1);
 function hgt(x,z){let h=0;const H=G.hills;for(let i=0;i<H.length;i++){const a=H[i],dx=x-a.x,dz=z-a.z,d2=dx*dx+dz*dz;if(d2<a.r2)h+=a.h*(.5+.5*Math.cos(Math.PI*Math.sqrt(d2)/a.r));}return h;}
 function makeHills(avoid){
   G.hills=[];let tries=0;const E=G.env;
@@ -455,29 +455,29 @@ function mechGeo(s,k,up){
   for(let i=0;i<5;i++)P(tor,tbox(3.2*cw,.12,.7),'M',0,2.0+i*.38,-3.2);
   const stacks=1+(hv?1:0)+(U.sinks||0);
   for(let i=0;i<stacks;i++)for(const sx of[-1,1])P(tor,gc(.36,.42,1.7,10),'D',sx*1.15,4.6-i*.28,-2.5-i*.72,-.2);
-  const ax=4.1*cw;
+  const ax=4.1*cw,aC=[],aL=[];
   for(const sx of[-1,1]){
-    P(tor,gs(lt?.95:1.2),'D',sx*3.5*cw,3.3,0);
-    if(!lt)P(tor,tbox(hv?3.0:2.4,hv?2.0:1.7,hv?3.8:3.2,{tx:.55,tz:.75}),'B',sx*(ax+.05),hv?4.2:4.05,0,0,0,-sx*.28);
-    if(hv)P(tor,tbox(.5,2.2,3.0,{bz:.8}),'A',sx*(ax+1.3),2.6,0,0,0,-sx*.12);
-    P(tor,tbox(lt?1.0:1.3,2.0,lt?1.2:1.5,{bx:.85}),'B',sx*ax,1.9,0);
-    P(tor,gc(.7,.7,1.6,12),'D',sx*ax,.9,0,0,0,R);
-    P(tor,tbox(lt?1.2:1.6,lt?1.3:1.7,lt?3.4:4.4,{tx:.85}),'A',sx*ax,.75,lt?1.2:1.5);
+    P(sx>0?aC:aL,gs(lt?.95:1.2),'D',sx*3.5*cw,3.3,0);
+    if(!lt)P(sx>0?aC:aL,tbox(hv?3.0:2.4,hv?2.0:1.7,hv?3.8:3.2,{tx:.55,tz:.75}),'B',sx*(ax+.05),hv?4.2:4.05,0,0,0,-sx*.28);
+    if(hv)P(sx>0?aC:aL,tbox(.5,2.2,3.0,{bz:.8}),'A',sx*(ax+1.3),2.6,0,0,0,-sx*.12);
+    P(sx>0?aC:aL,tbox(lt?1.0:1.3,2.0,lt?1.2:1.5,{bx:.85}),'B',sx*ax,1.9,0);
+    P(sx>0?aC:aL,gc(.7,.7,1.6,12),'D',sx*ax,.9,0,0,0,R);
+    P(sx>0?aC:aL,tbox(lt?1.2:1.6,lt?1.3:1.7,lt?3.4:4.4,{tx:.85}),'A',sx*ax,.75,lt?1.2:1.5);
   }
   const cz=(U.cannon||0)*.4;
-  if(lt){P(tor,gc(.26,.26,2.6+cz,10),'D',ax,.8,3.9+cz/2,R);P(tor,gc(.36,.36,.4,10),'D',ax,.8,5.2+cz,R);}
-  else{P(tor,gc(hv?.6:.45,hv?.6:.45,3.4+cz,12),'D',ax,.8,4.9+cz/2,R);P(tor,gc(hv?.8:.6,hv?.8:.6,.7,12),'D',ax,.8,6.4+cz,R);P(tor,gc(.25,.25,2,8),'M',ax,1.5,4.2,R);if(hv)P(tor,gc(.3,.3,2.6,8),'D',ax,.1,4.6,R);}
+  if(lt){P(aC,gc(.26,.26,2.6+cz,10),'D',ax,.8,3.9+cz/2,R);P(aC,gc(.36,.36,.4,10),'D',ax,.8,5.2+cz,R);}
+  else{P(aC,gc(hv?.6:.45,hv?.6:.45,3.4+cz,12),'D',ax,.8,4.9+cz/2,R);P(aC,gc(hv?.8:.6,hv?.8:.6,.7,12),'D',ax,.8,6.4+cz,R);P(aC,gc(.25,.25,2,8),'M',ax,1.5,4.2,R);if(hv)P(aC,gc(.3,.3,2.6,8),'D',ax,.1,4.6,R);}
   const lr=.34+(U.laser||0)*.07;
-  for(const dx of(lt?[0]:[-.36,.36])){P(tor,gc(hv?.33:.26,hv?.33:.26,lt?2.2:3.0,10),'D',-ax+dx,.95,lt?3.9:4.8,R);P(tor,gc(lr,lr,.35,10),U.laser?'L':'M',-ax+dx,.95,lt?5.05:6.2,R);}
-  if(!lt)P(tor,gc(.2,.2,2.4,8),'D',-ax,.3,4.4,R);
+  for(const dx of(lt?[0]:[-.36,.36])){P(aL,gc(hv?.33:.26,hv?.33:.26,lt?2.2:3.0,10),'D',-ax+dx,.95,lt?3.9:4.8,R);P(aL,gc(lr,lr,.35,10),U.laser?'L':'M',-ax+dx,.95,lt?5.05:6.2,R);}
+  if(!lt)P(aL,gc(.2,.2,2.4,8),'D',-ax,.3,4.4,R);
   const pods=lt?[]:(hv||U.missile>=2)?[1.7,-1.7]:[1.7];
   for(const px of pods){P(tor,tbox(1.2,.8,1.4),'D',px,4.45,-.4);P(tor,tbox(2.6,1.6,2.8,{tx:.9}),'B',px,5.3,-.4,-.12);
     for(const dx of[-.75,0,.75])for(const dy of[-.38,.38])P(tor,gc(.3,.3,.3,10),'D',px+dx,5.47+dy,1.02,R-.12);}
   if(lt){P(tor,gc(.1,.1,1.3,6),'D',1.2,4.7,-.6);P(tor,gc(1.35,.9,.3,14),'M',1.2,5.4,-.6,-.5);P(tor,gc(.05,.05,3.4,6),'D',-1.6,5.9,-1.2);P(tor,gc(.05,.05,2.6,6),'D',-1.1,5.5,-1.5);}
   else if(pods.length<2){P(tor,gc(.06,.06,3.2,6),'D',-2.1,5.8,-1.4);P(tor,gs(.2),'D',-2.1,7.4,-1.4);P(tor,gc(.7,.5,.25,12),'M',-1.9,4.5,-.6);}
   if(ar>=1)for(const sx of[-1,1])P(tor,tbox(1.5,1.3,.22),'M',sx*1.5*cw,3.1,hv?2.32:2.0,-.25);
-  if(ar>=2)for(const sx of[-1,1])P(tor,tbox(1.9,.22,2.4),'M',sx*(ax+.25),lt?4.45:hv?5.35:5.0,0,0,0,-sx*.28);
-  return MG[key]={hip:mergeParts(hip,s),shin:mergeParts(shin,s),base:mergeParts(base,s),tor:mergeParts(tor,s)};
+  if(ar>=2)for(const sx of[-1,1])P(sx>0?aC:aL,tbox(1.9,.22,2.4),'M',sx*(ax+.25),lt?4.45:hv?5.35:5.0,0,0,0,-sx*.28);
+  return MG[key]={hip:mergeParts(hip,s),shin:mergeParts(shin,s),base:mergeParts(base,s),tor:mergeParts(tor,s),armC:mergeParts(aC,s),armL:mergeParts(aL,s)};
 }
 function buildMech(s,A,B,k,up){
   const geo=mechGeo(s,k,up),mats={A,B,D:M.dark,G:M.glass,L:M.lamp,M:M.metal},g=new T.Group(),legs=[];
@@ -489,7 +489,8 @@ function buildMech(s,A,B,k,up){
     g.add(hip);legs.push({hip,shin});
   }
   const t=new T.Group();t.position.y=7.4*s;fill(t,geo.tor);g.add(t);
-  return{g,torso:t,legs};
+  const armC=new T.Group(),armL=new T.Group();fill(armC,geo.armC);fill(armL,geo.armL);t.add(armC);t.add(armL);
+  return{g,torso:t,legs,armC,armL};
 }
 function addUnit(o){
   const u=Object.assign({alive:true,yaw:0,twist:0,pitch:0,spd:0,heat:0,shut:0,cd:{},ammo:{},aiT:rand(.5),target:null,order:null,
@@ -502,8 +503,10 @@ function mech(cls,team,x,z,name,opt){
   const c=CLS[cls],isP=opt&&opt.isPlayer;
   const A=team?M.red:(isP?M.you:M.blue),B=team?M.redD:(isP?M.youD:M.blueD);
   const m=buildMech(c.s,A,B,cls,isP?UPL:null);
-  return addUnit(Object.assign({kind:'mech',cls:c,team,x,z,name:name||c.label,mesh:m.g,parts:m,maxhp:c.armor*(isP?1.4*(1+.15*(UPL.armor||0)):(team?1:1+.1*(UPL.lance||0))),
+  const u=addUnit(Object.assign({kind:'mech',cls:c,team,x,z,name:name||c.label,mesh:m.g,parts:m,maxhp:c.armor*(isP?1.4*(1+.15*(UPL.armor||0)):(team?1:1+.1*(UPL.lance||0))),
     r:c.r,h:8.15*c.s,eye:10.6*c.s,hc:6.2*c.s,hitR:5.4*c.s,armed:true,weps:Object.keys(c.wep)},opt||{}));
+  u.secMax={armC:u.maxhp*.16,armL:u.maxhp*.16,legs:u.maxhp*.28};u.sec=Object.assign({},u.secMax);u.dis={};
+  return u;
 }
 function turret(x,z){
   const g=new T.Group();cyl(g,3.4,3,M.dark,0,1.5,0);box(g,3.6,2.2,3.6,M.red,0,4.1,0);box(g,.7,.7,5,M.redD,1,4.2,3);box(g,.7,.7,5,M.redD,-1,4.2,3);
@@ -593,7 +596,7 @@ function fuelTank(x,z){
   g.rotation.y=rand(3.14);return addUnit({kind:'tank',team:2,x,z,name:'Fuel tank',mesh:g,maxhp:40,r:4.2,h:3,hc:3,hitR:4.6});
 }
 const tanksAt=l=>l.map(q=>fuelTank(q[0],q[1]));
-function canFire(u,k){return u.alive&&u.shut<=0&&u.cd[k]<=0&&u.ammo[k]>0;}
+function canFire(u,k){return u.alive&&u.shut<=0&&u.cd[k]<=0&&u.ammo[k]>0&&!(u.dis&&u.dis[k]);}
 function fire(u,k,dir,tgt){
   if(!canFire(u,k))return false;
   const w=u.cls.wep[k],manual=u.isPlayer&&G.view==='cockpit';
@@ -603,11 +606,11 @@ function fire(u,k,dir,tgt){
     if(manual)G.stats.shots++;
     if(w.type==='scatter'){
       let any=false;for(let i=0;i<w.pellets;i++){const dd=dir.clone();dd.x+=rand(-w.spread,w.spread);dd.y+=rand(-w.spread,w.spread)*.6;dd.z+=rand(-w.spread,w.spread);dd.normalize();
-        const hit=castRay(o,dd,w.range,u.team);if(hit.u){damage(hit.u,w.dmg*mul,u);any=true;}if(i%2===0)beam(o,hit.p,u.team,.1);if(hit.u||hit.g)boom(hit.p,.9);}
+        const hit=castRay(o,dd,w.range,u.team);if(hit.u){damage(hit.u,w.dmg*mul,u,hit.p);any=true;}if(i%2===0)beam(o,hit.p,u.team,.1);if(hit.u||hit.g)boom(hit.p,.9);}
       if(manual&&any)G.stats.hits++;sfx('cannon',u.pos);
     }else if(w.type==='beam'){
       const stop=castRay(o,dir,w.range,-9);let far=w.range;{const t=terrainHit(o,dir,w.range);if(t<far)far=t;}for(const ob of G.obs){const t=rayCyl(o,dir,ob);if(t<far)far=t;}for(const wl of G.walls){if(wl.open)continue;const t=rayBox(o,dir,wl);if(t<far)far=t;}
-      for(const v of G.units){if(!v.alive||v.team===u.team)continue;const t=raySphere(o,dir,v.pos.x,v.hc,v.pos.z,v.hitR);if(t<far){damage(v,w.dmg*mul,u);boom(o.clone().addScaledVector(dir,t),4);}}
+      for(const v of G.units){if(!v.alive||v.team===u.team)continue;const t=raySphere(o,dir,v.pos.x,v.hc,v.pos.z,v.hitR);if(t<far){const hp=o.clone().addScaledVector(dir,t);damage(v,w.dmg*mul,u,hp);boom(hp,4);}}
       const end=o.clone().addScaledVector(dir,far);beam(o,end,u.team,.75);beam(o,end,u.team,.3);boom(end,5);sfx('beam',u.pos);
     }else{
       if(!manual&&tgt){const d=Math.hypot(tgt.pos.x-o.x,tgt.pos.z-o.z)||1,tt=d/w.speed;dir=dir.clone();dir.y+=.5*DROP*G.env.g*tt*tt/d;dir.normalize();}
@@ -618,7 +621,7 @@ function fire(u,k,dir,tgt){
   }
   if(k==='laser'){
     if(manual)G.stats.shots++;
-    const hit=castRay(o,dir,w.range,u.team);if(hit.u)damage(hit.u,w.dmg*mul,u);
+    const hit=castRay(o,dir,w.range,u.team);if(hit.u)damage(hit.u,w.dmg*mul,u,hit.p);
     beam(o,hit.p,u.team);if(hit.u||hit.g)boom(hit.p,1.5);sfx('laser',u.pos);
   }else if(k==='cannon'){
     if(manual)G.stats.shots++;
@@ -636,11 +639,32 @@ function fire(u,k,dir,tgt){
   }
   return true;
 }
-function damage(u,d,src){
+const SECNAME={armC:'cannon arm',armL:'laser arm',legs:'legs'};
+function hitSec(u,p){
+  const s=u.cls.s;if(p.y-u.pos.y<5.2*s)return'legs';
+  const a=u.yaw+u.twist,lx=(p.x-u.pos.x)*Math.cos(a)-(p.z-u.pos.z)*Math.sin(a);
+  return lx>2.7*s?'armC':lx<-2.7*s?'armL':null;
+}
+function breakSec(u,k,src){
+  u.sec[k]=0;const P=u.parts;
+  if(k==='legs'){u.legged=true;P.legs[0].shin.traverse(o=>{if(o.isMesh){if(!o.userData.m0)o.userData.m0=o.material;o.material=M.wreck;}});}
+  else{u.dis[k==='armC'?'cannon':'laser']=true;P[k].visible=false;}
+  const a=u.yaw+u.twist,off=k==='legs'?0:(k==='armC'?4:-4)*u.cls.s,q=new T.Vector3(u.pos.x+Math.cos(a)*off,u.pos.y+(k==='legs'?3:8)*u.cls.s,u.pos.z-Math.sin(a)*off);
+  boom(q,6);sfx('boom',u.pos);
+  if(u.isPlayer){say(k==='legs'?'LEGS CRIPPLED: speed and turning cut, no jump':k==='armC'?'CANNON ARM LOST: autocannon offline':'LASER ARM LOST: laser offline',5);sfx('warn');}
+  else if(src&&src.isPlayer)say(u.name+': '+SECNAME[k]+' destroyed',3);
+}
+function fixSecs(u,frac){
+  if(!u.sec)return;
+  for(const k in u.sec){if(u.sec[k]<=0){if(k==='legs'){u.legged=false;u.parts.legs[0].shin.traverse(o=>{if(o.isMesh&&o.userData.m0)o.material=o.userData.m0;});}else{u.dis[k==='armC'?'cannon':'laser']=false;u.parts[k].visible=true;}}
+    u.sec[k]=Math.min(u.secMax[k],u.sec[k]+u.secMax[k]*frac);}
+}
+function damage(u,d,src,loc){
   if(!u.alive)return;
   if(u.team===0)d*=u.isPlayer?G.dmgIn:Math.min(1,G.dmgIn+.2);if(u.buffS>G.t)d*=.5;
   if(u.isPlayer)u.lastHitT=G.t;
   u.hp-=d;
+  if(u.sec&&loc&&u.hp>0){const k=hitSec(u,loc);if(k&&u.sec[k]>0){u.sec[k]-=d*1.25;if(u.sec[k]<=0)breakSec(u,k,src);}}
   if(src&&src.isPlayer&&G.view==='cockpit'){G.stats.dealt+=d;G.stats.hits++;}
   if(u.isPlayer){G.stats.taken+=d;G.flash=.3;sfx('hit');}
   if(src&&src.isPlayer&&u===G.orderMark)G.comp.tdmg+=d;
@@ -670,6 +694,7 @@ function kill(u,src){
   }
 }
 function revive(u,x,z,yaw){
+  fixSecs(u,1);u.mesh.rotation.z=0;
   u.alive=true;u.hp=u.maxhp;u.heat=0;u.shut=0;u.deadT=undefined;u.target=null;u.spd=0;u.twist=0;u.pitch=0;u.yaw=yaw;u.pos.set(x,0,z);
   u.mesh.traverse(o=>{if(o.isMesh&&o.userData.m0)o.material=o.userData.m0;});u.mesh.rotation.x=0;settle(u);u.mesh.position.copy(u.pos);
   for(const k of u.weps){u.cd[k]=0;u.ammo[k]=u.isPlayer?u.cls.wep[k].ammo+(k==='missile'?4*(UPL.missile||0):0):Infinity;}
@@ -689,7 +714,7 @@ function addPick(type,x,z,life){
 }
 function takePick(p,u){
   const d=PICK[p.type];
-  if(p.type==='repair'){if(u.hp>u.maxhp*.97)return false;u.hp=Math.min(u.maxhp,u.hp+u.maxhp*.3);if(u.isPlayer)say('Repair kit: +30% armor',2.5);}
+  if(p.type==='repair'){if(u.hp>u.maxhp*.97&&!(u.sec&&Object.keys(u.sec).some(k=>u.sec[k]<u.secMax[k]*.6)))return false;const broke=u.sec&&Object.keys(u.sec).some(k=>u.sec[k]<=0);u.hp=Math.min(u.maxhp,u.hp+u.maxhp*.3);fixSecs(u,.5);if(u.isPlayer)say(broke?'Repair kit: +30% armor, lost systems back online':'Repair kit: +30% armor',3);}
   else if(p.type==='ammo'){for(const k of u.weps)if(u.cls.wep[k].ammo!==Infinity)u.ammo[k]=u.cls.wep[k].ammo+(k==='missile'?4*(UPL.missile||0):0);say('Ammunition restocked',2.5);}
   else if(p.type==='coolant'){u.heat=0;u.shut=0;say('Coolant flush: heat cleared',2.5);}
   else if(p.type==='cache'){G.stats.secrets++;say('Secret cache found: +100 credits ('+G.stats.secrets+'/'+G.stats.secTotal+')',4);}
@@ -734,7 +759,7 @@ function updateShots(dt){
     if(!dead)for(const u of G.units){
       if(!u.alive||u.team===s.team)continue;
       const dx=u.pos.x-s.p.x,dy=u.hc-s.p.y,dz=u.pos.z-s.p.z;
-      if(dx*dx+dy*dy+dz*dz<u.hitR*u.hitR){if(!s.splash)damage(u,s.dmg,s.src);dead=hit=true;break;}
+      if(dx*dx+dy*dy+dz*dz<u.hitR*u.hitR){if(!s.splash)damage(u,s.dmg,s.src,s.p);dead=hit=true;break;}
     }
     if(!dead)for(const ob of G.obs){const dx=ob.x-s.p.x,dz=ob.z-s.p.z;if(dx*dx+dz*dz<ob.r*ob.r&&s.p.y<ob.y+ob.h+2){dead=hit=true;break;}}
     if(!dead){const w=inWall(s.p.x,s.p.z,0);if(w&&!w.open&&s.p.y<w.h){dead=hit=true;}}
@@ -829,7 +854,7 @@ function updateAI(u,dt){
     }
     if(u.shut>0)want=0;
     if(want>0){
-      const dd=angDiff(Math.atan2(mx,mz),u.yaw),st=u.cls.turn*dt;u.yaw+=clamp(dd,-st,st);
+      const dd=angDiff(Math.atan2(mx,mz),u.yaw),st=u.cls.turn*(u.legged?.6:1)*dt;u.yaw+=clamp(dd,-st,st);
       const ts=u.cls.speed*spdMul(u)*want*Math.max(0,Math.cos(dd));u.spd+=clamp(ts-u.spd,-30*dt,18*dt);
     }else u.spd+=clamp(-u.spd,-30*dt,30*dt);
     u.pos.x+=Math.sin(u.yaw)*u.spd*dt;u.pos.z+=Math.cos(u.yaw)*u.spd*dt;collide(u);
@@ -993,9 +1018,9 @@ const aimDir=new T.Vector3();
 function updatePlayer(p,dt){
   const inp=getInput();
   p.jcd=Math.max(0,(p.jcd||0)-dt);
-  if((held.jump||keys.ShiftLeft||keys.KeyJ)&&!(p.alt>0)&&p.jcd<=0&&p.shut<=0){p.vy=26*(p.cls.jump||1);p.alt=.01;p.jcd=2.5;p.heat+=10;sfx('missile');for(let i=0;i<4;i++)smoke(p.pos.x+rand(-3,3),p.pos.y+1,p.pos.z+rand(-3,3),2.5);}
+  if((held.jump||keys.ShiftLeft||keys.KeyJ)&&!(p.alt>0)&&p.jcd<=0&&p.shut<=0&&!p.legged){p.vy=26*(p.cls.jump||1);p.alt=.01;p.jcd=2.5;p.heat+=10;sfx('missile');for(let i=0;i<4;i++)smoke(p.pos.x+rand(-3,3),p.pos.y+1,p.pos.z+rand(-3,3),2.5);}
   if(p.shut<=0){
-    p.yaw-=inp.turn*p.cls.turn*dt;
+    p.yaw-=inp.turn*p.cls.turn*(p.legged?.6:1)*dt;
     const ts=p.cls.speed*spdMul(p)*(inp.thr>=0?inp.thr:inp.thr*.55);p.spd+=clamp(ts-p.spd,-28*dt,18*dt);
   }else p.spd+=clamp(-p.spd,-30*dt,30*dt);
   if(keys.KeyQ)p.twist=clamp(p.twist+1.6*dt,-1.9,1.9);
@@ -1383,7 +1408,7 @@ function startMission(m){
 /* ---------- menus ---------- */
 function loadSave(){try{return JSON.parse(localStorage.getItem('ironlance.v1'))||{};}catch(e){return{};}}
 function storeSave(s){try{localStorage.setItem('ironlance.v1',JSON.stringify(s));}catch(e){}}
-const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.1 walls and keys</div>';
+const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.2 location damage</div>';
 function showMenu(){
   G.state='menu';$('top').classList.add('hide');$('fire').classList.add('hide');$('cmd').classList.add('hide');$('menu').classList.remove('hide');
   const sv=loadSave();
@@ -1408,6 +1433,7 @@ function showMenu(){
     '<b>Jump jets:</b> JUMP (or Shift) hops you over rocks and onto crests. Height depends on the world: about 11 m normally, 45 m on the moon, 7 m on the pressure world.<br>'+
     '<b>Ballistics:</b> shells and rockets drop with gravity. The small amber tick under the reticle shows where a cannon shell lands at your target\'s range; put the tick on the target.<br>'+
     '<b>Map:</b> contour lines every 4 m (bold every 20 m), warm tint for high ground, blue for water and basins.<br>'+
+    '<b>Location damage:</b> every mech has separate armor on its cannon arm, laser arm and legs. Shoot an arm off and that weapon is gone; cripple the legs and the mech crawls. The same applies to you: the small figure by your armor bar shows what you have left, and a repair kit brings lost systems back.<br>'+
     '<b>Walls and keys:</b> walls and buildings stop movement, shots and sight. Coloured gates open when anyone in your lance holds the matching keycard and walks up.<br>'+
     '<b>Terrain:</b> hills block lasers, shells and sight lines for both sides, so use a crest as cover. Orange fuel tanks explode and hurt everything nearby, you included.<br>'+
     '<b>Pick-ups:</b> destroyed enemies sometimes drop repair kits, ammunition or coolant; walk over them. Skirmish maps also have overcharge, shield and haste power-ups that respawn. Every other mission hides two secret caches behind rocks: listen for the pinging when you are close.</div>'+
@@ -1477,7 +1503,7 @@ function update(dt){
     if(!u.alive)continue;
     settle(u);u.mesh.position.copy(u.pos);u.mesh.rotation.y=u.yaw;
     if(u.kind==='mech'){
-      u.parts.torso.rotation.y=u.twist;u.phase+=u.spd*dt*.33/u.cls.s;
+      u.mesh.rotation.z=u.legged?Math.sin(u.phase)*.08:0;u.parts.torso.rotation.y=u.twist;u.phase+=u.spd*dt*.33/u.cls.s;
       const st=Math.floor(u.phase/Math.PI);if(st!==u.stepI){u.stepI=st;if(Math.abs(u.spd)>3)sfx('step',u.pos,u.cls.s);}
       const am=Math.min(1,Math.abs(u.spd)/6),L=u.parts.legs;for(let i=0;i<2;i++){const ph=u.phase+i*Math.PI;L[i].hip.rotation.x=-Math.sin(ph)*.5*am;L[i].shin.rotation.x=Math.max(0,Math.cos(ph))*.75*am;}u.parts.torso.position.y=(7.4+Math.abs(Math.cos(u.phase))*.12*am)*u.cls.s;
     }
@@ -1534,6 +1560,12 @@ function placeCamera(){
   if(SNOW.visible){SNOW.position.set(cam.position.x,cam.position.y-28,cam.position.z);const a=SNOW.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-.27,x=a.getX(i)+.06;if(y<0)y+=70;if(x>80)x-=160;a.setY(i,y);a.setX(i,x);}a.needsUpdate=true;}
 }
 function bar(x,y,w,h,f,col){hx.fillStyle='rgba(0,0,0,.55)';hx.fillRect(x,y,w,h);hx.fillStyle=col;hx.fillRect(x+1,y+1,(w-2)*clamp(f,0,1),h-2);}
+function doll(u,x,y,k){
+  const f=n=>u.sec[n]/u.secMax[n],c=v=>v<=0?'#4a1f1a':hpCol(v);
+  hx.fillStyle=c(u.hp/u.maxhp);hx.fillRect(x+7*k,y,10*k,12*k);
+  hx.fillStyle=c(f('armC'));hx.fillRect(x,y+1*k,5*k,11*k);hx.fillStyle=c(f('armL'));hx.fillRect(x+19*k,y+1*k,5*k,11*k);
+  hx.fillStyle=c(f('legs'));hx.fillRect(x+7*k,y+13.5*k,4*k,10*k);hx.fillRect(x+13*k,y+13.5*k,4*k,10*k);
+}
 const hpCol=f=>f>.5?'#8ff0c0':f>.25?'#ffd36b':'#ff7a5c';
 function drawHUD(){
   hx.clearRect(0,0,W,H);hx.shadowColor='rgba(0,0,0,.8)';hx.shadowOffsetX=1;hx.shadowOffsetY=1;hx.shadowBlur=0;
@@ -1555,7 +1587,7 @@ function drawHUD(){
         hx.strokeStyle=G.lock>=1?'#ff5a3c':'#ffd36b';hx.lineWidth=2;
         for(const[sx,sy]of[[-1,-1],[1,-1],[1,1],[-1,1]]){hx.beginPath();hx.moveTo(q.x+sx*s,q.y+sy*s*.6);hx.lineTo(q.x+sx*s,q.y+sy*s);hx.lineTo(q.x+sx*s*.6,q.y+sy*s);hx.stroke();}
         hx.fillStyle=hx.strokeStyle;hx.textAlign='center';hx.fillText(t.name+'  '+Math.round(d)+'m',q.x,q.y-s-fs*.9);
-        bar(q.x-s,q.y+s+5,s*2,6,t.hp/t.maxhp,'#ff7a5c');
+        bar(q.x-s,q.y+s+5,s*2,6,t.hp/t.maxhp,'#ff7a5c');if(t.sec)doll(t,q.x+s+8,q.y-12,1);
       }
     }
     {const wc=p.cls.wep.cannon;if(wc){const d=G.pt&&G.pt.alive?Math.max(30,Math.hypot(G.pt.pos.x-p.pos.x,G.pt.pos.z-p.pos.z)):200,tt=d/wc.speed,px=(.5*DROP*G.env.g*tt*tt/d)/(cam.fov*Math.PI/180)*H;
@@ -1585,7 +1617,7 @@ function drawHUD(){
     hx.fillStyle='#8ff0c0';hx.beginPath();hx.moveTo(rx,ry-5);hx.lineTo(rx+4,ry+4);hx.lineTo(rx-4,ry+4);hx.fill();
     // gauges
     const gw=clamp(W*.16,90,170),gy=H-R*1.1;
-    hx.textAlign='left';hx.fillStyle='#dfe8ee';hx.fillText('ARMOR',rx-R-gw-14,gy-fs);bar(rx-R-gw-14,gy,gw,12,p.hp/p.maxhp,hpCol(p.hp/p.maxhp));
+    hx.textAlign='left';hx.fillStyle='#dfe8ee';hx.fillText('ARMOR',rx-R-gw-14,gy-fs);if(p.sec)doll(p,rx-R-14-27,gy-fs*.4-28,1.1);bar(rx-R-gw-14,gy,gw,12,p.hp/p.maxhp,hpCol(p.hp/p.maxhp));
     hx.fillText('SPEED '+Math.round(Math.abs(p.spd)*3.6)+' kph'+(p.alt>0?'  ALT '+Math.round(p.alt)+'m':''),rx-R-gw-14,gy+26+fs*.2);
     if(p.wade){hx.fillStyle='#6fd6ff';hx.fillText('WADING: slower, cooling fast',rx-R-gw-14,gy-fs*2.3);hx.fillStyle='#dfe8ee';}
     {const bf=[];if(p.buffD>G.t)bf.push('OVERCHARGE '+Math.ceil(p.buffD-G.t));if(p.buffS>G.t)bf.push('SHIELD '+Math.ceil(p.buffS-G.t));if(p.buffH>G.t)bf.push('HASTE '+Math.ceil(p.buffH-G.t));if(bf.length){hx.fillStyle='#d9a4ff';hx.fillText(bf.join('  '),rx+R+14,gy+26+fs*.2);}}
@@ -1633,8 +1665,8 @@ function drawHUD(){
 let uiT=0;
 function updateButtons(){
   const p=G.player;if(!p||G.view!=='cockpit')return;
-  document.querySelectorAll('#fire button').forEach(b=>{const k=b.dataset.w;if(k==='jump'){b.innerHTML='JUMP<br>'+(p.alt>0?'AIR':p.jcd>0?'···':'RDY');b.style.opacity=p.alt>0||p.jcd>0?.55:1;return;}const w=p.cls.wep[k];b.style.display=w?'':'none';if(!w)return;
-    b.innerHTML=w.tag+'<br>'+(w.ammo===Infinity?(p.cd[k]>0?'···':'RDY'):p.ammo[k]+(k==='missile'?(G.lock>=1?' LOCK':''):''));
+  document.querySelectorAll('#fire button').forEach(b=>{const k=b.dataset.w;if(k==='jump'){b.innerHTML='JUMP<br>'+(p.legged?'LOST':p.alt>0?'AIR':p.jcd>0?'···':'RDY');b.style.opacity=p.legged||p.alt>0||p.jcd>0?.55:1;return;}const w=p.cls.wep[k];b.style.display=w?'':'none';if(!w)return;
+    b.innerHTML=w.tag+'<br>'+(p.dis&&p.dis[k]?'LOST':w.ammo===Infinity?(p.cd[k]>0?'···':'RDY'):p.ammo[k]+(k==='missile'?(G.lock>=1?' LOCK':''):''));
     b.style.opacity=canFire(p,k)?1:.55;});
 }
 let last=performance.now();

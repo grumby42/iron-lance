@@ -8,6 +8,7 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 - **Pick-ups:** repair, ammunition and coolant drops, respawning power-ups in skirmish, and two hidden caches per mission.
 - **Difficulty:** Relaxed (default), Standard or Veteran.
 - **Terrain:** hills block shots and sight lines; rivers and craters; contour lines on the map; explosive fuel tanks; jump jets; a class-specific special weapon.
+- **Location damage:** arms and legs have their own armor; lose an arm and its weapon goes, lose the legs and the mech crawls.
 - **Walls and keys:** walls and buildings block movement, shots and sight; coloured gates open with matching keycards.
 - **Worlds:** temperate basin, snow, a low-gravity airless moon and a high-gravity pressure world, each changing jump height, shell drop, cooling and visibility.
 - **Hangar:** pick your chassis (Kestrel scout, Bulwark all-round, Maul assault, each with its own weapons) and a balanced, all-scout or all-assault lance.
@@ -20,4 +21,4 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 
 Uses [three.js](https://threejs.org) r160 (MIT), inlined in `index.html`.
 
-Current build: `MECH-20261215-1128Z`
+Current build: `MECH-20261215-1137Z`
