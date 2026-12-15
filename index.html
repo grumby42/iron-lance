@@ -80,7 +80,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 'use strict';
-const BUILD='MECH-20261215-1646Z', BUILT='2026-12-15 16:46:12';
+const BUILD='MECH-20261215-1832Z', BUILT='2026-12-15 18:32:27';
 const T=THREE, $=id=>document.getElementById(id);
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -225,7 +225,7 @@ const G={state:'menu',view:'cockpit',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],
   paused:false,stats:null,flash:0,pt:null,lock:0,endT:0,result:null,cx:0,cz:0,zoom:230,marks:[]};
 
 /* ---------- terrain: smooth hills that block movement lines, shots and sight ---------- */
-G.hills=[];G.walls=[];G.keys={};
+G.hills=[];G.walls=[];G.keys={};G.perk={cool:1,jump:1,armor:1,cr:1};
 const WL=-2,DROP=7;
 const WALLM=new T.MeshStandardMaterial({color:0x8e9089,roughness:.95,metalness:.05});
 const BLDM=(function(){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#7c7f7a';g.fillRect(0,0,128,128);g.fillStyle='#6a6d69';g.fillRect(0,0,128,6);g.fillRect(0,120,128,8);
@@ -506,7 +506,7 @@ function mech(cls,team,x,z,name,opt){
   const c=CLS[cls],isP=opt&&opt.isPlayer;
   const A=team?M.red:(isP?M.you:M.blue),B=team?M.redD:(isP?M.youD:M.blueD);
   const m=buildMech(c.s,A,B,cls,isP?UPL:null);
-  const u=addUnit(Object.assign({kind:'mech',cls:c,team,x,z,name:name||c.label,mesh:m.g,parts:m,maxhp:c.armor*(isP?1.4*(1+.15*(UPL.armor||0)):(team?1:1+.1*(UPL.lance||0))),
+  const u=addUnit(Object.assign({kind:'mech',cls:c,team,x,z,name:name||c.label,mesh:m.g,parts:m,maxhp:c.armor*(isP?1.4*(1+.15*(UPL.armor||0))*G.perk.armor:(team?1:1+.1*(UPL.lance||0))),
     r:c.r,h:8.15*c.s,eye:10.6*c.s,hc:6.2*c.s,hitR:5.4*c.s,armed:true,weps:Object.keys(c.wep)},opt||{}));
   u.secMax={armC:u.maxhp*.16,armL:u.maxhp*.16,legs:u.maxhp*.28};u.sec=Object.assign({},u.secMax);u.dis={};
   return u;
@@ -669,7 +669,7 @@ function damage(u,d,src,loc){
       if(loc){const a=u.yaw+u.twist;if((loc.x-u.pos.x)*Math.sin(a)+(loc.z-u.pos.z)*Math.cos(a)<-2*u.cls.s)m*=2;}
       d*=m;if(m<1&&src&&src.isPlayer&&G.t-(u.hintT===undefined?-9:u.hintT)>7){u.hintT=G.t;say('Core armor is holding: shoot off its arms, or hit it from behind',4);}}}
   if(u.team===0)d*=u.isPlayer?G.dmgIn:Math.min(1,G.dmgIn+.2);if(u.buffS>G.t)d*=.5;
-  if(u.isPlayer)u.lastHitT=G.t;
+  if(u.isPlayer)u.lastHitT=G.t;u.lastHurt=G.t;
   u.hp-=d;
   if(u.sec&&loc&&u.hp>0){const k=hitSec(u,loc);if(k&&u.sec[k]>0){u.sec[k]-=d*1.25;if(u.sec[k]<=0)breakSec(u,k,src);}}
   if(src&&src.isPlayer&&G.view==='cockpit'){G.stats.dealt+=d;G.stats.hits++;}
@@ -813,7 +813,7 @@ function collide(u){
 function heatTick(u,dt){
   for(const k of u.weps)if(u.cd[k]>0)u.cd[k]-=dt;
   if(u.kind!=='mech')return;
-  u.heat=Math.max(0,u.heat-(u.shut>0?16:9)*(u.isPlayer?1+.15*(UPL.sinks||0):1)*G.env.cool*(u.wade?1.7:1)*dt);
+  u.heat=Math.max(0,u.heat-(u.shut>0?16:9)*(u.isPlayer?(1+.15*(UPL.sinks||0))*G.perk.cool:1)*G.env.cool*(u.wade?1.7:1)*dt);
   if(u.shut>0){u.shut-=dt;if(u.shut<=0&&u.isPlayer){say('Reactor restarted');sfx('restart');}}
   else if(u.heat>=100){u.shut=4;if(u.isPlayer){say('HEAT CRITICAL: SHUTDOWN');sfx('shutdown');}}
 }
@@ -848,6 +848,12 @@ function updateAI(u,dt){
       const dx=t.pos.x-u.pos.x,dz=t.pos.z-u.pos.z,d=Math.hypot(dx,dz)||1,R=u.cls.pref,nx=dx/d,nz=dz/d;
       if(d>R*1.2||!u.los){mx=nx;mz=nz;want=1;}
       else{const k=(d-R)/R*2;mx=-nz*u.orb+nx*k;mz=nx*u.orb+nz*k;want=.6;}
+    }
+    u.jcd=Math.max(0,(u.jcd||0)-dt);
+    if(want>0&&!(u.alt>0)&&u.jcd<=0&&!u.legged&&u.shut<=0&&u.cls.jump!==0){
+      const v=26*(u.cls.jump||1),apex=v*v/(60*G.env.g),w=u.hitWall;
+      if((w&&!w.open&&G.t-u.hitT<.3&&apex>w.h+2)||(t&&u.cls.jump>1&&u.lastHurt!==undefined&&G.t-u.lastHurt<.5&&rand()<dt*1.5)){
+        u.vy=v;u.alt=.01;u.jcd=5;u.path=null;u.spd=Math.max(u.spd,u.cls.speed*.8);sfx('missile',u.pos);smoke(u.pos.x,u.pos.y+1,u.pos.z,2.5);}
     }
     if(want>0&&G.walls.length){
       if(u.hitWall&&!u.hitWall.open&&G.t-u.hitT<1&&G.t-(u.pathT===undefined?-9:u.pathT)>1.3){
@@ -1025,7 +1031,7 @@ const aimDir=new T.Vector3();
 function updatePlayer(p,dt){
   const inp=getInput();
   p.jcd=Math.max(0,(p.jcd||0)-dt);
-  if((held.jump||keys.ShiftLeft||keys.KeyJ)&&!(p.alt>0)&&p.jcd<=0&&p.shut<=0&&!p.legged){p.vy=26*(p.cls.jump||1);p.alt=.01;p.jcd=2.5;p.heat+=10;sfx('missile');for(let i=0;i<4;i++)smoke(p.pos.x+rand(-3,3),p.pos.y+1,p.pos.z+rand(-3,3),2.5);}
+  if((held.jump||keys.ShiftLeft||keys.KeyJ)&&!(p.alt>0)&&p.jcd<=0&&p.shut<=0&&!p.legged){p.vy=26*(p.cls.jump||1)*G.perk.jump;p.alt=.01;p.jcd=2.5;p.heat+=10;sfx('missile');for(let i=0;i<4;i++)smoke(p.pos.x+rand(-3,3),p.pos.y+1,p.pos.z+rand(-3,3),2.5);}
   if(p.shut<=0){
     p.yaw-=inp.turn*p.cls.turn*(p.legged?.6:1)*dt;
     const ts=p.cls.speed*spdMul(p)*(inp.thr>=0?inp.thr:inp.thr*.55);p.spd+=clamp(ts-p.spd,-28*dt,18*dt);
@@ -1414,6 +1420,26 @@ MISSIONS.push(
 });
 const MENV={goliath:'snow',vault:'temperate',strike:'temperate',escort:'temperate',hold:'snow',sweep:'temperate',recon:'moon',raid:'moon',breach:'dense',anvil:'dense',ctf:'snow',koth:'temperate',tdm:'moon'};
 MISSIONS.forEach(m=>{m.pack=m.pack||'basin';m.env=MENV[m.id]||'temperate';if(m.id==='recon'||m.id==='raid')m.timed=true;});MISSIONS[0].navs=function(){return this.phase===2?[this.lz]:[];};
+const PLANETS=[
+  {key:'temperate',name:'Orrin',x:140,y:98,r:23,col:'#7fa36a',perk:'+10% salvage credits on every mission'},
+  {key:'moon',name:'Pale',x:214,y:44,r:10,col:'#a4a4aa',perk:'+15% jump height'},
+  {key:'snow',name:'Halvard',x:368,y:92,r:19,col:'#e3ebf2',perk:'+10% cooling'},
+  {key:'dense',name:'Vesper',x:548,y:94,r:27,col:'#c98a4a',perk:'+8% armor on your mech'}];
+const missionsOn=k=>MISSIONS.filter(m=>m.env===k&&m.pack!=='skirmish');
+const libOf=(sv,k)=>{const l=missionsOn(k);return l.length>0&&l.every(m=>sv[m.id]);};
+function starMap(sv,loc){
+  let h='<svg viewBox="0 0 640 170" style="width:100%;max-width:640px;display:block;margin:0 auto" role="img" aria-label="Star map"><rect width="640" height="170" rx="10" fill="#0b1016"/>';
+  for(let i=0;i<46;i++)h+='<circle cx="'+((i*137)%640)+'" cy="'+((i*71)%170)+'" r="'+(i%5?.7:1.2)+'" fill="#cfd8e0" opacity=".5"/>';
+  h+='<circle cx="18" cy="96" r="34" fill="#ffd36b" opacity=".9"/><circle cx="18" cy="96" r="46" fill="#ffd36b" opacity=".15"/>';
+  h+='<path d="M52 96 H640" stroke="#33444f" stroke-dasharray="3 6"/><circle cx="140" cy="98" r="92" fill="none" stroke="#2a3944" stroke-dasharray="2 5"/>';
+  for(const p of PLANETS){const l=missionsOn(p.key),done=l.filter(m=>sv[m.id]).length,lib=done===l.length,cur=p.key===loc;
+    h+='<g data-pl="'+p.key+'" style="cursor:pointer"><circle cx="'+p.x+'" cy="'+p.y+'" r="'+(p.r+12)+'" fill="transparent"/>'+
+      (cur?'<circle cx="'+p.x+'" cy="'+p.y+'" r="'+(p.r+6)+'" fill="none" stroke="#8ff0c0" stroke-width="2"/><path d="M'+(p.x-p.r-20)+' '+(p.y-5)+' l10 5 l-10 5 z" fill="#8ff0c0"/>':'')+
+      '<circle cx="'+p.x+'" cy="'+p.y+'" r="'+p.r+'" fill="'+p.col+'"/><circle cx="'+(p.x-p.r*.28)+'" cy="'+(p.y-p.r*.3)+'" r="'+(p.r*.42)+'" fill="#fff" opacity=".18"/>'+
+      '<text x="'+p.x+'" y="'+(p.y+p.r+17)+'" text-anchor="middle" fill="'+(cur?'#8ff0c0':'#dfe8ee')+'" font-size="13" font-weight="600">'+p.name+'</text>'+
+      '<text x="'+p.x+'" y="'+(p.y+p.r+31)+'" text-anchor="middle" fill="'+(lib?'#ffd36b':'#9fb0bb')+'" font-size="10.5">'+(lib?'LIBERATED':done+'/'+l.length+' done')+'</text></g>';}
+  return h+'</svg>';
+}
 function end(win,text){if(G.result)return;G.result={win,text};G.endT=2.6;say(win?'MISSION COMPLETE':'MISSION FAILED',6);}
 function startMission(m){
   initAudio();
@@ -1422,6 +1448,7 @@ function startMission(m){
   Object.assign(G,{state:'play',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],marks:[],paused:false,flash:0,pt:null,lock:0,endT:0,result:null,mission:m,zoom:230,load:{chassis:CLS[sv0.chassis]?sv0.chassis:'medium',comp:COMP[sv0.comp]?sv0.comp:'balanced'},career:sv0.mode!=='free',cmd:sv0.mode!=='free'?rankOf(sv0.merit||0):2,comp:{t:0,ok:0,tdmg:0},lead:null,hadLead:false,orderText:'',orderMark:null,leadT:0,inPos:true,
     stats:{shots:0,hits:0,dealt:0,taken:0,kills:0,pk:0,secrets:0,secTotal:0},picks:[],spawners:[],hills:[],walls:[],keys:{},boss:null});
   applyEnv(ENVS[sv0.env]?sv0.env:m.env);
+  G.perk={cool:libOf(sv0,'snow')?1.1:1,jump:libOf(sv0,'moon')?1.15:1,armor:libOf(sv0,'dense')?1.08:1,cr:libOf(sv0,'temperate')?1.1:1};
   const df=DIFF[sv0.diff]||DIFF.relaxed;G.dmgIn=df.dmg;G.regen=df.regen;
   m.setup();
   buildTerrain();for(const u of G.units){settle(u);u.mesh.position.copy(u.pos);}
@@ -1435,10 +1462,12 @@ function startMission(m){
 /* ---------- menus ---------- */
 function loadSave(){try{return JSON.parse(localStorage.getItem('ironlance.v1'))||{};}catch(e){return{};}}
 function storeSave(s){try{localStorage.setItem('ironlance.v1',JSON.stringify(s));}catch(e){}}
-const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.3 boss</div>';
+const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.4 star map</div>';
 function showMenu(){
   G.state='menu';$('top').classList.add('hide');$('fire').classList.add('hide');$('cmd').classList.add('hide');$('menu').classList.remove('hide');
-  const sv=loadSave();
+  const sv=loadSave(),loc=ENVS[sv.loc]?sv.loc:'temperate',PL=PLANETS.find(p=>p.key===loc),all=!!sv.showAll,free=sv.mode==='free';
+  const card=(m,i)=>'<div class="card"><div class="tag">'+m.tag+'</div><div class="best" style="margin:2px 0 0">'+PLANETS.find(p=>p.key===m.env).name+' · '+ENVS[m.env].name+' · '+PACKS.find(p=>p[0]===m.pack)[1]+'</div><h2>'+m.name+'</h2><p>'+m.brief+'</p><div class="best">'+
+      (sv[m.id]?'Completed, best time '+fmt(sv[m.id].best):'Not yet completed')+'</div><button data-i="'+i+'">Launch</button></div>';
   $('menuIn').innerHTML='<h1>IRON LANCE</h1><div class="sub">Pilot one mech from the cockpit. Earn the rank to command the lance from the map.</div>'+
     (()=>{const mer=sv.merit||0,rk=rankOf(mer),free=sv.mode==='free';return'<div class="rank"><b>'+(free?'Free play':'Rank: '+RANKS[rk][0])+'</b> · '+(free?'Full lance command, no merit earned.':RANKS[rk][2]+' Merit '+mer+(rk<2?' / '+RANKS[rk+1][1]+' for '+RANKS[rk+1][0]:''))+
       ' <label>Mode <select id="pMode"><option value="career">Career</option><option value="free">Free play</option></select></label></div>';})()+
@@ -1447,9 +1476,12 @@ function showMenu(){
     '<label> Difficulty <select id="pDiff"><option value="relaxed">Relaxed: 45% less damage, armor regenerates, longer timers</option><option value="standard">Standard</option><option value="veteran">Veteran: 30% more damage</option></select></label>'+
     '<label> Lance <select id="pComp"><option value="balanced">Balanced: Kestrel, Bulwark, Maul</option><option value="scout">Scout: three Kestrels</option><option value="assault">Assault: three Mauls</option></select></label>'+
     '<table class="spec"><tr><td>Kestrel</td><td>90 kph · armor 125 · pulse laser, light cannon, no missiles · long-range radar</td></tr><tr><td>Bulwark</td><td>65 kph · armor 210 · laser, autocannon, 4-missile salvos</td></tr><tr><td>Maul</td><td>45 kph · armor 320 · heavy laser, heavy cannon, 6-missile salvos</td></tr></table></div>'+
-    PACKS.map(pk=>'<h2 class="pk">'+pk[1]+' <span>'+pk[2]+'</span></h2><div class="cards">'+
-    MISSIONS.map((m,i)=>m.pack!==pk[0]?'':'<div class="card"><div class="tag">'+m.tag+'</div><div class="best" style="margin:2px 0 0">World: '+ENVS[m.env].name+'</div><h2>'+m.name+'</h2><p>'+m.brief+'</p><div class="best">'+
-      (sv[m.id]?'Completed, best time '+fmt(sv[m.id].best):'Not yet completed')+'</div><button data-i="'+i+'">Launch</button></div>').join('')+'</div>').join('')+
+    '<h2 class="pk">Star map <span>Tap a world to fly the dropship there'+(free?'.':'. A hop costs 40 credits; the first visit to each world is free.')+'</span></h2>'+starMap(sv,loc)+
+    '<div class="rank" style="margin-top:8px"><b>In orbit: '+PL.name+'</b> · '+ENVS[loc].name+'. '+ENVS[loc].note+' '+(libOf(sv,loc)?'<b>Liberated</b>: '+PL.perk+' is active.':'Complete every operation here to liberate it and earn '+PL.perk+'.')+
+    ' <label><input type="checkbox" id="pAll"'+(all?' checked':'')+'> List every mission by pack instead</label></div>'+
+    (all?PACKS.map(pk=>'<h2 class="pk">'+pk[1]+' <span>'+pk[2]+'</span></h2><div class="cards">'+MISSIONS.map((m,i)=>m.pack!==pk[0]?'':card(m,i)).join('')+'</div>').join('')
+        :'<h2 class="pk">Operations on '+PL.name+'</h2><div class="cards">'+MISSIONS.map((m,i)=>m.env!==loc||m.pack==='skirmish'?'':card(m,i)).join('')+'</div>'+
+         (MISSIONS.some(m=>m.env===loc&&m.pack==='skirmish')?'<h2 class="pk">Skirmish on '+PL.name+' <span>Red vs blue, optional</span></h2><div class="cards">'+MISSIONS.map((m,i)=>m.env!==loc||m.pack!=='skirmish'?'':card(m,i)).join('')+'</div>':''))+
     '<div class="shop"><h2>Refit bay · '+(sv.cr||0)+' credits</h2><div class="cards">'+
     UPG.map(u=>{const lv=(sv.up&&sv.up[u[0]])||0;return'<div class="card sm"><b>'+u[1]+'</b> · Lv '+lv+'/3<p>'+u[2]+' per level</p><button data-up="'+u[0]+'"'+(lv>=3||(sv.cr||0)<COST[lv]?' disabled':'')+'>'+(lv>=3?'Maxed':'Buy · '+COST[lv]+' cr')+'</button></div>';}).join('')+
     '</div><div class="sub" style="margin:6px 0 0">Win missions and destroy enemies to earn salvage credits.</div></div><div class="help"><b>Cockpit, touch:</b> left thumb drives (up/down throttle, left/right turns the legs). Drag on the right to twist the torso and aim. Hold a weapon button to fire; the top one is your class special (Kestrel scatter gun, Bulwark splash rocket, Maul piercing beam). Missiles need a lock: keep the reticle on a target until the ring closes.<br>'+
@@ -1479,6 +1511,10 @@ function showMenu(){
   $('pDiff').value=DIFF[sv.diff]?sv.diff:'relaxed';$('pDiff').addEventListener('change',e=>{const s2=loadSave();s2.diff=e.target.value;storeSave(s2);});
   $('pCh').value=CLS[sv.chassis]?sv.chassis:'medium';$('pComp').value=COMP[sv.comp]?sv.comp:'balanced';
   $('pCh').addEventListener('change',e=>{const s2=loadSave();s2.chassis=e.target.value;storeSave(s2);});$('pComp').addEventListener('change',e=>{const s2=loadSave();s2.comp=e.target.value;storeSave(s2);});
+  $('pAll').addEventListener('change',e=>{const s2=loadSave();s2.showAll=e.target.checked;storeSave(s2);showMenu();});
+  $('menuIn').querySelectorAll('g[data-pl]').forEach(g=>g.addEventListener('click',()=>{
+    const k=g.dataset.pl,s2=loadSave();if(k===(ENVS[s2.loc]?s2.loc:'temperate'))return;s2.seen=s2.seen||{temperate:true};
+    if(s2.mode!=='free'&&s2.seen[k]&&(s2.cr||0)>=40)s2.cr-=40;s2.seen[k]=true;s2.loc=k;storeSave(s2);const y=$('menu').scrollTop;showMenu();$('menu').scrollTop=y;}));
   $('pMode').value=sv.mode==='free'?'free':'career';$('pMode').addEventListener('change',e=>{const s2=loadSave();s2.mode=e.target.value;storeSave(s2);showMenu();});
   $('pGfx').value=GFX.hi?'high':'low';$('pGfx').addEventListener('change',e=>{GFX.hi=e.target.value==='high';try{localStorage.setItem('ironlance.gfx',GFX.hi?'high':'low');}catch(_){}sun.castShadow=GFX.hi;resize();});
   const pA=$('pA'),pB=$('pB'),pP=$('pPat'),drawPrev=()=>{const g=$('pPrev').getContext('2d'),t=patCanvas(PAINT.pat,44,PAINT.a);g.drawImage(t,0,0);g.drawImage(t,44,0);g.drawImage(patCanvas(PAINT.pat,44,PAINT.b),88,0);};
@@ -1492,8 +1528,10 @@ function showMenu(){
 }
 function showDebrief(){
   const r=G.result,s=G.stats,m=G.mission;
-  const sv=loadSave(),nSurv=G.lance.filter(u=>u.alive&&!u.isPlayer).length,earned=(r.win?300+nSurv*50:0)+s.kills*40+s.secrets*100;
+  const sv=loadSave(),nSurv=G.lance.filter(u=>u.alive&&!u.isPlayer).length;let earned=Math.round(((r.win?300+nSurv*50:0)+s.kills*40+s.secrets*100)*G.perk.cr),libMsg='';
   if(r.win&&(!sv[m.id]||G.t<sv[m.id].best))sv[m.id]={best:G.t};
+  sv.lib=sv.lib||{};if(r.win&&m.pack!=='skirmish'&&libOf(sv,m.env)&&!sv.lib[m.env]){sv.lib[m.env]=true;earned+=300;const P=PLANETS.find(p=>p.key===m.env);libMsg=P.name+' liberated: +300 credits, and '+P.perk+' from now on.';}
+  if(PLANETS.every(p=>libOf(sv,p.key))&&!sv.lib.all){sv.lib.all=true;libMsg+=' Every world is free. Campaign complete.';}
   let mer=0,promo='';
   if(G.career){
     mer=(r.win?120:20)+s.kills*8+(G.hadLead?Math.round(70*G.comp.ok/Math.max(1,G.comp.t))+Math.min(40,Math.round(G.comp.tdmg/10)):nSurv*20);if(!r.win)mer=Math.round(mer*.4);
@@ -1511,7 +1549,7 @@ function showDebrief(){
     '<tr><td>Your armor remaining</td><td>'+Math.round(100*G.player.hp/G.player.maxhp)+'%</td></tr>'+
     '<tr><td>Lancemates standing</td><td>'+(surv.length?surv.join(', '):'none')+'</td></tr>'+
     (s.secTotal?'<tr><td>Secret caches found</td><td>'+s.secrets+' of '+s.secTotal+'</td></tr>':'')+
-    '<tr><td>Salvage earned</td><td>'+earned+' credits (total '+sv.cr+')</td></tr>'+
+    '<tr><td>Salvage earned</td><td>'+earned+' credits (total '+sv.cr+')</td></tr>'+(libMsg?'<tr><td>Campaign</td><td><b class="win">'+libMsg+'</b></td></tr>':'')+
     (G.career?(G.hadLead?'<tr><td>Time in position</td><td>'+Math.round(100*G.comp.ok/Math.max(1,G.comp.t))+'%</td></tr>':'')+'<tr><td>Merit earned</td><td>'+mer+' (total '+sv.merit+')<b class="win">'+promo+'</b></td></tr>':'')+'</table>'+
     '<div class="row"><button id="bRetry">Retry</button><button id="bBack">Missions</button></div>'+stampHtml;
   $('bRetry').addEventListener('click',()=>startMission(m));$('bBack').addEventListener('click',showMenu);
