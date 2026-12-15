@@ -80,7 +80,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 'use strict';
-const BUILD='MECH-20261215-1832Z', BUILT='2026-12-15 18:32:27';
+const BUILD='MECH-20261215-1839Z', BUILT='2026-12-15 18:39:35';
 const T=THREE, $=id=>document.getElementById(id);
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -225,16 +225,16 @@ const G={state:'menu',view:'cockpit',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],
   paused:false,stats:null,flash:0,pt:null,lock:0,endT:0,result:null,cx:0,cz:0,zoom:230,marks:[]};
 
 /* ---------- terrain: smooth hills that block movement lines, shots and sight ---------- */
-G.hills=[];G.walls=[];G.keys={};G.perk={cool:1,jump:1,armor:1,cr:1};
+G.hills=[];G.walls=[];G.keys={};G.trees=[];G.anim=[];G.perk={cool:1,jump:1,armor:1,cr:1};
 const WL=-2,DROP=7;
 const WALLM=new T.MeshStandardMaterial({color:0x8e9089,roughness:.95,metalness:.05});
 const BLDM=(function(){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#7c7f7a';g.fillRect(0,0,128,128);g.fillStyle='#6a6d69';g.fillRect(0,0,128,6);g.fillRect(0,120,128,8);
   for(let y=0;y<4;y++)for(let x=0;x<5;x++){g.fillStyle=rand()<.22?'#e8c66a':'#27303a';g.fillRect(10+x*23,14+y*26,15,17);}
   const tx=new T.CanvasTexture(c);if(T.SRGBColorSpace)tx.colorSpace=T.SRGBColorSpace;return new T.MeshStandardMaterial({map:tx,roughness:.9});})();
-const GATEM={red:new T.MeshStandardMaterial({color:0xb02a22,emissive:0x661410,roughness:.6}),blue:new T.MeshStandardMaterial({color:0x2a5ab0,emissive:0x102a66,roughness:.6})};
+const GATEM={gold:new T.MeshStandardMaterial({color:0xc9a23a,emissive:0x5a4208,roughness:.5,metalness:.5}),red:new T.MeshStandardMaterial({color:0xb02a22,emissive:0x661410,roughness:.6}),blue:new T.MeshStandardMaterial({color:0x2a5ab0,emissive:0x102a66,roughness:.6})};
 function addWall(xa,za,xb,zb,h,opt){
   const w=Object.assign({x0:Math.min(xa,xb),x1:Math.max(xa,xb),z0:Math.min(za,zb),z1:Math.max(za,zb),h:h||12,open:false},opt||{});
-  const m=new T.Mesh(BOX,w.bld?BLDM:w.gate?GATEM[w.gate]:WALLM);m.scale.set(w.x1-w.x0,w.h+2,w.z1-w.z0);m.position.set((w.x0+w.x1)/2,w.h/2-1,(w.z0+w.z1)/2);m.castShadow=m.receiveShadow=true;world.add(m);
+  const m=new T.Mesh(BOX,w.mat||(w.bld?BLDM:w.gate?GATEM[w.gate]:WALLM));m.scale.set(w.x1-w.x0,w.h+2,w.z1-w.z0);m.position.set((w.x0+w.x1)/2,w.h/2-1,(w.z0+w.z1)/2);m.castShadow=m.receiveShadow=true;world.add(m);
   w.mesh=m;G.walls.push(w);return w;
 }
 function segRect(ax,az,bx,bz,w,e){
@@ -531,6 +531,39 @@ function rockAt(x,z,r){
   const m=new T.Mesh(ROCK,ROCKM[Math.floor(rand(3))]);m.castShadow=m.receiveShadow=true;const h=r*rand(.9,1.7);const gy=hgt(x,z);m.scale.set(r*1.15,h,r*1.15);m.position.set(x,gy+h*.35,z);m.rotation.set(rand(.4),rand(6),rand(.4));world.add(m);
   G.obs.push({x,z,r,h:h*1.2,y:gy-2});
 }
+const TREEGEO=(function(){
+  const parts=[[new T.CylinderGeometry(.45,.7,5,6),0,2.5,[.36,.25,.15]],[new T.ConeGeometry(3.4,7,7),0,7.5,[.16,.36,.17]],[new T.ConeGeometry(2.6,6,7),0,11,[.2,.43,.2]],[new T.ConeGeometry(1.7,4.5,7),0,14,[.25,.5,.24]]];
+  let n=0;const gs=parts.map(p=>{const g=p[0].toNonIndexed();g.translate(0,p[2],0);n+=g.attributes.position.count;return g;});
+  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3);let o=0;
+  gs.forEach((g,i)=>{pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3);const c=parts[i][3];for(let k=0;k<g.attributes.position.count;k++){col[(o+k)*3]=c[0];col[(o+k)*3+1]=c[1];col[(o+k)*3+2]=c[2];}o+=g.attributes.position.count;});
+  const G2=new T.BufferGeometry();G2.setAttribute('position',new T.BufferAttribute(pos,3));G2.setAttribute('normal',new T.BufferAttribute(nor,3));G2.setAttribute('color',new T.BufferAttribute(col,3));return G2;
+})();
+const TREEM=new T.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true});
+const _tm=new T.Matrix4(),_tq=new T.Quaternion(),_tq2=new T.Quaternion(),_tv=new T.Vector3(),_ts=new T.Vector3(),_tax=new T.Vector3();
+function treeMatrix(t){
+  _tq.setFromAxisAngle(UP,t.rot);
+  if(t.fall>0){_tax.set(Math.cos(t.dir),0,-Math.sin(t.dir));_tq2.setFromAxisAngle(_tax,Math.min(1,t.fall)*1.45);_tq.premultiply(_tq2);}
+  _tm.compose(_tv.set(t.x,t.y-.3,t.z),_tq,_ts.set(t.s,t.s,t.s));return _tm;
+}
+function plantTrees(avoid){
+  G.trees=[];TREEM.color.set(G.envKey==='snow'?0xcfe0ea:0xffffff);
+  for(let c=0;c<15;c++){const cx=rand(-440,440),cz=rand(-440,440),n=Math.floor(rand(14,40)),sp=rand(28,60);
+    for(let i=0;i<n;i++){const a=rand(6.283),d=Math.sqrt(rand())*sp,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;
+      if(Math.abs(x)>480||Math.abs(z)>480||avoid(x,z,3)||inWall(x,z,6)||G.obs.some(o=>Math.hypot(o.x-x,o.z-z)<o.r+3))continue;
+      const y=hgt(x,z);if(y<-.5)continue;G.trees.push({x,z,y,s:rand(.8,1.5),rot:rand(6.283),fall:0,dir:0});}}
+  const m=new T.InstancedMesh(TREEGEO,TREEM,Math.max(1,G.trees.length));m.count=G.trees.length;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;
+  G.trees.forEach((t,i)=>m.setMatrixAt(i,treeMatrix(t)));m.instanceMatrix.needsUpdate=true;world.add(m);G.treeMesh=m;
+}
+function updateTrees(dt){
+  const T2=G.trees;if(!T2.length||!G.treeMesh)return;let ch=false;
+  for(let i=0;i<T2.length;i++){const t=T2[i];
+    if(t.fall>=1)continue;
+    if(t.fall>0){t.fall=Math.min(1,t.fall+dt*1.7);G.treeMesh.setMatrixAt(i,treeMatrix(t));ch=true;continue;}
+    for(const u of G.units){if(!u.alive||(u.kind!=='mech'&&u.kind!=='truck')||(u.alt||0)>9)continue;const dx=t.x-u.pos.x,dz=t.z-u.pos.z;
+      if(dx*dx+dz*dz<(u.r*.75)*(u.r*.75)){t.fall=.01;t.dir=Math.atan2(dz,dx)+Math.PI/2;t.dir=Math.atan2(-dx,dz);sfx('step',u.pos,.9);break;}}
+  }
+  if(ch)G.treeMesh.instanceMatrix.needsUpdate=true;
+}
 function scatter(n,avoid){
   makeHills(avoid);
   let tries=0;
@@ -538,6 +571,7 @@ function scatter(n,avoid){
     if(avoid(x,z,r))continue;
     if(G.obs.some(o=>Math.hypot(o.x-x,o.z-z)<o.r+r+16)||inWall(x,z,r+8))continue;
     rockAt(x,z,r);n--;}
+  if(G.envKey==='temperate'||G.envKey==='snow')plantTrees(avoid);
 }
 function segDist(px,pz,a,b){const vx=b.x-a.x,vz=b.z-a.z,t=clamp(((px-a.x)*vx+(pz-a.z)*vz)/(vx*vx+vz*vz||1),0,1);return Math.hypot(px-a.x-vx*t,pz-a.z-vz*t);}
 
@@ -584,8 +618,8 @@ function boom(p,size){
     for(let i=0;i<4;i++)smoke(p.x+rand(-3,3),p.y+rand(0,4),p.z+rand(-3,3),size*.35);
   }
 }
-function smoke(x,y,z,size){
-  const m=new T.Mesh(SPH,new T.MeshBasicMaterial({color:0x34312d,transparent:true,opacity:.5,depthWrite:false}));
+function smoke(x,y,z,size,col){
+  const m=new T.Mesh(SPH,new T.MeshBasicMaterial({color:col||0x34312d,transparent:true,opacity:.5,depthWrite:false}));
   m.position.set(x,y,z);m.scale.setScalar(size*.5);world.add(m);const life=rand(1.6,2.6);
   G.fx.push({mesh:m,life,max:life,type:'smoke',size,vy:rand(5,9),vx:rand(1.5,4)});
 }
@@ -663,7 +697,7 @@ function fixSecs(u,frac){
     u.sec[k]=Math.min(u.secMax[k],u.sec[k]+u.secMax[k]*frac);}
 }
 function damage(u,d,src,loc){
-  if(!u.alive)return;
+  if(!u.alive||(u.kind==='crystal'&&!(src&&src.isPlayer)))return;
   if(u.boss&&u.sec){if(!(src&&src.isPlayer))d*=.4;const k=loc?hitSec(u,loc):null;
     if(!(k&&u.sec[k]>0)){let m=(u.sec.armC>0||u.sec.armL>0)?.2:1;
       if(loc){const a=u.yaw+u.twist;if((loc.x-u.pos.x)*Math.sin(a)+(loc.z-u.pos.z)*Math.cos(a)<-2*u.cls.s)m*=2;}
@@ -679,6 +713,7 @@ function damage(u,d,src,loc){
   if(u.hp<=0)kill(u,src);
 }
 function kill(u,src){
+  if(u.kind==='crystal'){u.alive=false;u.hp=0;u.lit=true;u.mesh.traverse(o=>{if(o.isMesh)o.material=M.lamp;});sfx('pick');if(G.mission.onKill)G.mission.onKill(u,src);return;}
   u.alive=false;u.hp=0;u.deadT=G.t;
   boom(new T.Vector3(u.pos.x,u.hc,u.pos.z),u.kind==='struct'?14:9);sfx('boom',u.pos);
   u.mesh.traverse(o=>{if(o.isMesh){if(!o.userData.m0)o.userData.m0=o.material;o.material=M.wreck;}});
@@ -711,13 +746,14 @@ const PICK={
   repair:{name:'REPAIR',col:0x59e08a,all:true},ammo:{name:'AMMO',col:0xffd36b},coolant:{name:'COOLANT',col:0x6fd6ff},
   over:{name:'OVERCHARGE',col:0xd76bff,all:true,buff:'buffD',msg:'Overcharge: double damage for 20 s'},shield:{name:'SHIELD',col:0x5b8cff,all:true,buff:'buffS',msg:'Shield: half damage for 20 s'},
   haste:{name:'HASTE',col:0xff9a3c,all:true,buff:'buffH',msg:'Haste: +40% speed for 20 s'},cache:{name:'CACHE',col:0xfff2a0,secret:true},
+  relic:{name:'RELIC',col:0x8ff0c0},
   key_red:{name:'RED KEYCARD',col:0xff3b30,all:true,key:'red'},key_blue:{name:'BLUE KEYCARD',col:0x3b82ff,all:true,key:'blue'}
 };
 for(const k in PICK)PICK[k].mat=new T.MeshStandardMaterial({color:PICK[k].col,emissive:PICK[k].col,emissiveIntensity:.7,roughness:.4});
-function addPick(type,x,z,life){
+function addPick(type,x,z,life,yo){
   const d=PICK[type],g=new T.Group(),m=new T.Mesh(d.buff?SPH:BOX,d.mat);if(d.key)m.scale.set(3.4,2.2,.35);else m.scale.setScalar(d.buff?1.9:d.secret?2.2:2.6);g.add(m);
   if(type==='repair'){const a=new T.Mesh(BOX,M.metal),b=new T.Mesh(BOX,M.metal);a.scale.set(3,.8,.8);b.scale.set(.8,3,.8);g.add(a);g.add(b);}
-  const y0=hgt(x,z)+3.2;g.position.set(x,y0,z);world.add(g);const p={type,x,z,y0,mesh:g,life:life||Infinity,ph:rand(6)};G.picks.push(p);return p;
+  const y0=hgt(x,z)+3.2+(yo||0);g.position.set(x,y0,z);world.add(g);const p={type,x,z,y0,mesh:g,life:life||Infinity,ph:rand(6)};G.picks.push(p);return p;
 }
 function takePick(p,u){
   const d=PICK[p.type];
@@ -725,6 +761,7 @@ function takePick(p,u){
   else if(p.type==='ammo'){for(const k of u.weps)if(u.cls.wep[k].ammo!==Infinity)u.ammo[k]=u.cls.wep[k].ammo+(k==='missile'?4*(UPL.missile||0):0);say('Ammunition restocked',2.5);}
   else if(p.type==='coolant'){u.heat=0;u.shut=0;say('Coolant flush: heat cleared',2.5);}
   else if(p.type==='cache'){G.stats.secrets++;say('Secret cache found: +100 credits ('+G.stats.secrets+'/'+G.stats.secTotal+')',4);}
+  else if(p.type==='relic'){if(G.mission.onRelic)G.mission.onRelic(p);}
   else if(d.key){G.keys[d.key]=true;say(d.name[0]+d.name.slice(1).toLowerCase()+' acquired',4);sfx('pick');}
   else{u[d.buff]=G.t+20;if(u.isPlayer)say(d.msg,3);else if(u.team===1)say('Red picked up '+d.name.toLowerCase(),2.5);}
   if(u.isPlayer||p.type==='cache')sfx('pick');
@@ -740,7 +777,7 @@ function updatePicks(dt){
     else for(const u of G.units){
       if(!u.alive||u.kind!=='mech')continue;
       if(!u.isPlayer&&!(d.all&&(u.team===0||d.buff)))continue;
-      if(Math.hypot(u.pos.x-p.x,u.pos.z-p.z)<u.r+4.5&&takePick(p,u)){p.dead=true;break;}
+      if(Math.hypot(u.pos.x-p.x,u.pos.z-p.z)<u.r+4.5&&Math.abs(u.pos.y-(p.y0-3.2))<6.5&&takePick(p,u)){p.dead=true;break;}
     }
     if(p.dead)world.remove(p.mesh);
     else if(d.secret&&P&&P.alive){const q=Math.hypot(P.pos.x-p.x,P.pos.z-p.z);if(q<90){p.pg=(p.pg||0)-dt;if(p.pg<=0){p.pg=.35+q/60;sfx('ping');}}}
@@ -1043,7 +1080,7 @@ function updatePlayer(p,dt){
   // targeting
   let best=null,ba=.2,bdist=0;
   for(const u of G.units){
-    if(!u.alive||(u.team!==1&&u.kind!=='tank'))continue;
+    if(!u.alive||(u.team!==1&&u.kind!=='tank'&&u.kind!=='crystal'))continue;
     _d.set(u.pos.x-p.pos.x,u.hc-p.eye,u.pos.z-p.pos.z);const d=_d.length();if(d>430)continue;
     const ang=Math.acos(clamp(_d.dot(aimDir)/d,-1,1))+(u.kind==='tank'?.1:0);if(ang<ba){ba=ang;best=u;bdist=d;}
   }
@@ -1102,7 +1139,7 @@ function applyLeadGoal(){
 }
 const foe=(cls,x,z,order,yaw)=>{const u=mech(cls,1,clamp(x,-475,475),clamp(z,-475,475),null,{yaw:yaw||Math.PI});u.order=order||{type:'guard',x:u.pos.x,z:u.pos.z,leash:190};return u;};
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
-const PACKS=[['basin','Basin Campaign','Mixed objectives. A balanced lance fits best.'],['scout','Fast Movers','Scout pack: timed missions where speed beats armor.'],['assault','Heavy Metal','Assault pack: fortified targets where armor and firepower win.'],['skirmish','Skirmish: Red vs Blue','Four on four against an AI team. Everyone respawns, including you.']];
+const PACKS=[['basin','Basin Campaign','Mixed objectives. A balanced lance fits best.'],['scout','Fast Movers','Scout pack: timed missions where speed beats armor.'],['assault','Heavy Metal','Assault pack: fortified targets where armor and firepower win.'],['explore','Expeditions','Peaceful exploration with puzzles. No enemies and no clock.'],['skirmish','Skirmish: Red vs Blue','Four on four against an AI team. Everyone respawns, including you.']];
 const DIFF={relaxed:{dmg:.55,time:1.5,regen:true},standard:{dmg:1,time:1,regen:false},veteran:{dmg:1.3,time:1,regen:false}};
 const hostilesLeft=f=>G.units.filter(u=>u.alive&&u.team===1&&(!f||f(u))).length;
 function padMark(x,z,r){const m=new T.Mesh(CYL,new T.MeshBasicMaterial({color:0x8ff0c0,transparent:true,opacity:.35,depthWrite:false}));m.scale.set(r,.3,r);m.position.set(x,.2,z);world.add(m);
@@ -1418,14 +1455,74 @@ MISSIONS.push(
   obj(){const B=this.boss;return'Stop the Dreadnought: '+Math.round(Math.hypot(B.pos.x-this.base.pos.x,B.pos.z-this.base.pos.z))+' m out · base '+Math.round(100*this.base.hp/this.base.maxhp)+'%';},
   leadGoal(L){const e=G.units.find(u=>u.alive&&u.team===1&&u.armed&&!u.boss&&d2(L,u)<200);return{type:'attack',target:e||this.boss};}
 });
-const MENV={goliath:'snow',vault:'temperate',strike:'temperate',escort:'temperate',hold:'snow',sweep:'temperate',recon:'moon',raid:'moon',breach:'dense',anvil:'dense',ctf:'snow',koth:'temperate',tdm:'moon'};
+function pylon(x,z,col,h){const g=new T.Group(),mat=new T.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.15,roughness:.4});cyl(g,.5,h,M.dark,0,h/2,0);cyl(g,1.6,.8,M.metal,0,.4,0);
+  const b=new T.Mesh(SPH,mat);b.scale.setScalar(2);b.position.y=h+1.6;g.add(b);g.position.set(x,0,z);world.add(g);return{x,z,mat,mesh:g};}
+function crystal(x,z){const g=new T.Group(),m=new T.Mesh(ROCK,new T.MeshStandardMaterial({color:0x9ad8ff,emissive:0x1a4a7a,roughness:.2,metalness:.3,flatShading:true}));m.scale.set(2.2,4.6,2.2);m.position.y=5;g.add(m);cyl(g,1.6,1,M.dark,0,.5,0);
+  return addUnit({kind:'crystal',team:2,x,z,name:'Crystal',mesh:g,maxhp:1,r:2.2,h:5,hc:5,hitR:4.6});}
+function waterfall(x,z,w,h){
+  const c=document.createElement('canvas');c.width=64;c.height=128;const g=c.getContext('2d');g.fillStyle='#bfe2f2';g.fillRect(0,0,64,128);
+  for(let i=0;i<70;i++){g.fillStyle='rgba('+(rand()<.5?'255,255,255':'120,180,215')+','+rand(.25,.7)+')';g.fillRect(rand(64),rand(128),rand(1,3),rand(14,50));}
+  const tx=new T.CanvasTexture(c);tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.repeat.set(w/10,1.5);if(T.SRGBColorSpace)tx.colorSpace=T.SRGBColorSpace;
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tx,transparent:true,opacity:.82,side:T.DoubleSide,depthWrite:false}));m.position.set(x,h/2-1,z);world.add(m);
+  let mist=0;G.anim.push(dt=>{tx.offset.y+=dt*1.5;mist-=dt;if(mist<=0){mist=.22;smoke(x+rand(-w/2,w/2),hgt(x,z-4)+1,z-rand(2,7),2.6,0xe8f4fa);}});
+}
+MISSIONS.push(
+{id:'valley',pack:'explore',fullCmd:true,tag:'EXPEDITION · NO ENEMIES',name:'The Quiet Valley',brief:'A forested valley with nothing shooting at you. Five old sites are scattered around a sealed observatory: weight plates, singing stones, hilltop crystals, a rock with a waterfall and a shelf out of reach. Wake all five and the observatory opens. You command the whole lance here; one puzzle needs them.',
+  setup(){
+    spawnLance(0,-430,0);this.done={};this.hint={};this.n=0;
+    addWall(-38,-38,-8,-32);addWall(8,-38,38,-32);this.gate=addWall(-8,-37,8,-33,12,{gate:'gold'});addWall(-38,32,38,38);addWall(-38,-32,-32,32);addWall(32,-32,38,32);
+    this.core=pylon(0,0,0x8ff0c0,12);
+    this.pads=[[-300,-205],[-348,-288],[-252,-288]].map(q=>({x:q[0],z:q[1],m:basePad(q[0],q[1],2,9),on:false}));pylon(-300,-258,0xf2f2f2,7);
+    const sq=[0,1,2,3];for(let i=3;i>0;i--){const j=Math.floor(rand(i+1)),t=sq[i];sq[i]=sq[j];sq[j]=t;}
+    this.ec={x:300,z:-250,seq:sq,idx:0,play:-1,t:0,cool:0};
+    this.py=[[258,-292,0xff5a5a,392],[342,-292,0x5aa0ff,494],[258,-208,0xffd35a,587],[342,-208,0x7dff8a,698]].map(q=>Object.assign(pylon(q[0],q[1],q[2],8),{f:q[3],in:false}));
+    box(world,5,3,5,M.metal,300,1.5,-250);
+    const RK=ROCKM[1];
+    addWall(-345,235,-312,300,26,{mat:RK});addWall(-288,235,-255,300,26,{mat:RK});addWall(-312,288,-288,300,26,{mat:RK});
+    box(world,24,7,53,RK,-300,22.5,261.5);waterfall(-300,234.4,24,27);
+    this.rel1=addPick('relic',-300,274);this.rel1.tag='hollow';
+    addWall(290,250,310,270,7,{mat:RK});this.rel2=addPick('relic',300,260,Infinity,7);this.rel2.tag='shelf';
+    scatter(34,(x,z,r)=>Math.hypot(x,z+430)<80||Math.hypot(x,z)<85||Math.hypot(x+300,z+255)<95||Math.hypot(x-300,z+250)<95||(x>-370&&x<-230&&z>150&&z<320)||Math.hypot(x-300,z-260)<55);
+    const hs=G.hills.filter(h=>h.h>0).sort((a,b)=>b.h-a.h).slice(0,3);this.cr=hs.map(h=>crystal(h.x,h.z));
+    G.hills.push({x:-300,z:196,r:34,r2:34*34,h:-6});
+    this.sites={plates:{x:-300,z:-258,h:'Three plates, one mech on each at the same time. Send your lance from the map.'},echo:{x:300,z:-250,h:'Stand by the centre block to hear the order, then walk to the stones in that order.'},
+      hollow:{x:-300,z:225,h:'Something glints behind the waterfall. Walk through it.'},shelf:{x:300,z:260,h:'Too high to climb. Jump jets will reach it.'}};
+  },
+  solve(k,msg){if(this.done[k])return;this.done[k]=true;this.n++;say(msg+' ('+this.n+'/5 sites awake)',6);sfx('lock');
+    if(this.n===5){G.keys.gold=true;say('All five sites are awake. The observatory gate will open for you.',7);}},
+  onRelic(p){this.solve(p.tag,p.tag==='hollow'?'The relic behind the falls hums in your hold.':'The relic on the shelf is yours.');},
+  onKill(u){if(u.kind==='crystal'){const n=this.cr.filter(c=>c.lit).length;if(n===this.cr.length)this.solve('crystals','All three crystals burn on their hilltops.');else say('Crystal lit: '+n+'/'+this.cr.length,3);}},
+  flash(i){const p=this.py[i];p.mat.emissiveIntensity=2.4;if(AC)try{tone('sine',p.f,p.f,.5,.14);tone('triangle',p.f*2,p.f*2,.3,.04);}catch(e){}},
+  update(dt){
+    const P=G.player,E=this.ec;
+    for(const k in this.sites){const s=this.sites[k];if(!this.hint[k]&&!this.done[k]&&Math.hypot(P.pos.x-s.x,P.pos.z-s.z)<75){this.hint[k]=true;say(s.h,8);}}
+    if(!this.hint.cr){const c=this.cr.find(c=>!c.lit&&d2(P,c)<130);if(c){this.hint.cr=true;say('A crystal on the hilltop. A laser will wake it.',7);}}
+    if(!this.done.plates){let n=0;for(const pd of this.pads){const on=G.lance.some(u=>u.alive&&Math.hypot(u.pos.x-pd.x,u.pos.z-pd.z)<9.5);if(on!==pd.on){pd.on=on;pd.m.material.color.set(on?0x8ff0c0:TEAMCOL[2]);pd.m.material.opacity=on?.6:.3;if(on)sfx('pick');}if(on)n++;}
+      if(n===3)this.solve('plates','The three plates sink together.');}
+    for(const p of this.py)p.mat.emissiveIntensity=Math.max(this.done.echo?.9:.15,p.mat.emissiveIntensity-dt*2.4);
+    if(!this.done.echo){E.cool=Math.max(0,E.cool-dt);
+      if(E.play>=0){E.t-=dt;if(E.t<=0){if(E.play<E.seq.length){this.flash(E.seq[E.play]);E.play++;E.t=.8;}else E.play=-1;}}
+      else{
+        if(E.idx===0&&E.cool<=0&&Math.hypot(P.pos.x-E.x,P.pos.z-E.z)<11){E.play=0;E.t=.4;E.cool=7;}
+        this.py.forEach((p,i)=>{const d=Math.hypot(P.pos.x-p.x,P.pos.z-p.z);
+          if(d<9.5&&!p.in){p.in=true;this.flash(i);if(i===E.seq[E.idx]){E.idx++;if(E.idx===E.seq.length)this.solve('echo','The stones answer in chorus.');}else{E.idx=0;E.cool=1.5;sfx('nolock');say('Wrong stone. Listen again at the centre block.',4);}}
+          else if(d>13)p.in=false;});
+      }}
+    this.core.mat.emissiveIntensity=.15+this.n*.3;
+    if(this.gate.open&&Math.hypot(P.pos.x,P.pos.z)<12)end(true,'The observatory is awake.');
+  },
+  obj(){return this.n<5?'Expedition: '+this.n+'/5 sites awake · no enemies, no clock':this.gate.open?'Walk to the pylon inside the observatory':'Go to the gold gate of the observatory';},
+  navs(){if(this.n>=5)return[{x:0,z:this.gate.open?0:-45}];const n=[];for(const k in this.sites)if(!this.done[k])n.push(this.sites[k]);if(!this.done.crystals)for(const c of this.cr)if(!c.lit)n.push({x:c.pos.x,z:c.pos.z});return n;},
+  leadGoal(){return null;}
+});
+const MENV={valley:'temperate',goliath:'snow',vault:'temperate',strike:'temperate',escort:'temperate',hold:'snow',sweep:'temperate',recon:'moon',raid:'moon',breach:'dense',anvil:'dense',ctf:'snow',koth:'temperate',tdm:'moon'};
 MISSIONS.forEach(m=>{m.pack=m.pack||'basin';m.env=MENV[m.id]||'temperate';if(m.id==='recon'||m.id==='raid')m.timed=true;});MISSIONS[0].navs=function(){return this.phase===2?[this.lz]:[];};
 const PLANETS=[
   {key:'temperate',name:'Orrin',x:140,y:98,r:23,col:'#7fa36a',perk:'+10% salvage credits on every mission'},
   {key:'moon',name:'Pale',x:214,y:44,r:10,col:'#a4a4aa',perk:'+15% jump height'},
   {key:'snow',name:'Halvard',x:368,y:92,r:19,col:'#e3ebf2',perk:'+10% cooling'},
   {key:'dense',name:'Vesper',x:548,y:94,r:27,col:'#c98a4a',perk:'+8% armor on your mech'}];
-const missionsOn=k=>MISSIONS.filter(m=>m.env===k&&m.pack!=='skirmish');
+const missionsOn=k=>MISSIONS.filter(m=>m.env===k&&m.pack!=='skirmish'&&m.pack!=='explore');
 const libOf=(sv,k)=>{const l=missionsOn(k);return l.length>0&&l.every(m=>sv[m.id]);};
 function starMap(sv,loc){
   let h='<svg viewBox="0 0 640 170" style="width:100%;max-width:640px;display:block;margin:0 auto" role="img" aria-label="Star map"><rect width="640" height="170" rx="10" fill="#0b1016"/>';
@@ -1445,8 +1542,8 @@ function startMission(m){
   initAudio();
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}).catch(()=>{});}catch(e){}
   world.clear();const sv0=loadSave();UPL=Object.assign({},sv0.up);
-  Object.assign(G,{state:'play',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],marks:[],paused:false,flash:0,pt:null,lock:0,endT:0,result:null,mission:m,zoom:230,load:{chassis:CLS[sv0.chassis]?sv0.chassis:'medium',comp:COMP[sv0.comp]?sv0.comp:'balanced'},career:sv0.mode!=='free',cmd:sv0.mode!=='free'?rankOf(sv0.merit||0):2,comp:{t:0,ok:0,tdmg:0},lead:null,hadLead:false,orderText:'',orderMark:null,leadT:0,inPos:true,
-    stats:{shots:0,hits:0,dealt:0,taken:0,kills:0,pk:0,secrets:0,secTotal:0},picks:[],spawners:[],hills:[],walls:[],keys:{},boss:null});
+  Object.assign(G,{state:'play',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],marks:[],paused:false,flash:0,pt:null,lock:0,endT:0,result:null,mission:m,zoom:230,load:{chassis:CLS[sv0.chassis]?sv0.chassis:'medium',comp:COMP[sv0.comp]?sv0.comp:'balanced'},career:sv0.mode!=='free',cmd:sv0.mode!=='free'&&!m.fullCmd?rankOf(sv0.merit||0):2,comp:{t:0,ok:0,tdmg:0},lead:null,hadLead:false,orderText:'',orderMark:null,leadT:0,inPos:true,
+    stats:{shots:0,hits:0,dealt:0,taken:0,kills:0,pk:0,secrets:0,secTotal:0},picks:[],spawners:[],hills:[],walls:[],keys:{},boss:null,trees:[],treeMesh:null,anim:[]});
   applyEnv(ENVS[sv0.env]?sv0.env:m.env);
   G.perk={cool:libOf(sv0,'snow')?1.1:1,jump:libOf(sv0,'moon')?1.15:1,armor:libOf(sv0,'dense')?1.08:1,cr:libOf(sv0,'temperate')?1.1:1};
   const df=DIFF[sv0.diff]||DIFF.relaxed;G.dmgIn=df.dmg;G.regen=df.regen;
@@ -1462,7 +1559,7 @@ function startMission(m){
 /* ---------- menus ---------- */
 function loadSave(){try{return JSON.parse(localStorage.getItem('ironlance.v1'))||{};}catch(e){return{};}}
 function storeSave(s){try{localStorage.setItem('ironlance.v1',JSON.stringify(s));}catch(e){}}
-const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.4 star map</div>';
+const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.5 expeditions</div>';
 function showMenu(){
   G.state='menu';$('top').classList.add('hide');$('fire').classList.add('hide');$('cmd').classList.add('hide');$('menu').classList.remove('hide');
   const sv=loadSave(),loc=ENVS[sv.loc]?sv.loc:'temperate',PL=PLANETS.find(p=>p.key===loc),all=!!sv.showAll,free=sv.mode==='free';
@@ -1492,6 +1589,7 @@ function showMenu(){
     '<b>Jump jets:</b> JUMP (or Shift) hops you over rocks and onto crests. Height depends on the world: about 11 m normally, 45 m on the moon, 7 m on the pressure world.<br>'+
     '<b>Ballistics:</b> shells and rockets drop with gravity. The small amber tick under the reticle shows where a cannon shell lands at your target\'s range; put the tick on the target.<br>'+
     '<b>Map:</b> contour lines every 4 m (bold every 20 m), warm tint for high ground, blue for water and basins.<br>'+
+    '<b>Expeditions:</b> peaceful maps with puzzles. Green NAV markers point at unsolved sites, and each site explains itself when you get close. Trees fall over when you walk into them.<br>'+
     '<b>Boss:</b> the Dreadnought has a bar at the top of the screen. Its core takes 20% damage while it has an arm left, and double from behind.<br>'+
     '<b>Location damage:</b> every mech has separate armor on its cannon arm, laser arm and legs. Shoot an arm off and that weapon is gone; cripple the legs and the mech crawls. The same applies to you: the small figure by your armor bar shows what you have left, and a repair kit brings lost systems back.<br>'+
     '<b>Walls and keys:</b> walls and buildings stop movement, shots and sight. Coloured gates open when anyone in your lance holds the matching keycard and walks up.<br>'+
@@ -1580,7 +1678,7 @@ function update(dt){
   }
   for(const m of G.msgs)m.t-=dt;G.msgs=G.msgs.filter(m=>m.t>0);
   for(const m of G.marks)m.t-=dt;G.marks=G.marks.filter(m=>m.t>0);
-  updatePicks(dt);
+  updatePicks(dt);updateTrees(dt);for(const f of G.anim)f(dt);
   for(const w of G.walls){
     if(!w.gate)continue;
     if(w.open){if(w.mesh.position.y>-w.h/2-2)w.mesh.position.y-=7*dt;continue;}
