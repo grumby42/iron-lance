@@ -77,7 +77,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 'use strict';
-const BUILD='MECH-20261214-2356Z', BUILT='2026-12-14 23:56:45';
+const BUILD='MECH-20261215-0009Z', BUILT='2026-12-15 00:09:59';
 const T=THREE, $=id=>document.getElementById(id);
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -285,14 +285,15 @@ function mergeParts(list,s){
   });
 }
 const MG={};
-function mechGeo(s){
-  if(MG[s])return MG[s];
-  const R=Math.PI/2,hip=[],shin=[],base=[],tor=[];
+function mechGeo(s,k,up){
+  const key=k+(up?JSON.stringify([up.armor,up.sinks,up.laser,up.cannon,up.missile]):'');if(MG[key])return MG[key];
+  const R=Math.PI/2,hip=[],shin=[],base=[],tor=[],lt=k==='light',hv=k==='heavy',cw=lt?.86:hv?1.08:1,U=up||{},ar=U.armor||0;
   // upper leg, origin at the hip joint
   P(hip,gs(1.0),'D',0,0,0);
   P(hip,tbox(1.8,3.1,2.3,{bx:.78,bz:.72}),'B',0,-1.5,.25);
-  P(hip,tbox(2.0,1.9,.5,{tx:.85,bx:.8}),'A',0,-1.2,1.45,-.08);
-  P(hip,tbox(.4,1.9,1.9,{bz:.75}),'A',1.0,-1.2,.25);P(hip,tbox(.4,1.9,1.9,{bz:.75}),'A',-1.0,-1.2,.25);
+  if(!lt){P(hip,tbox(2.0,1.9,.5,{tx:.85,bx:.8}),'A',0,-1.2,1.45,-.08);P(hip,tbox(.4,1.9,1.9,{bz:.75}),'A',1.0,-1.2,.25);P(hip,tbox(.4,1.9,1.9,{bz:.75}),'A',-1.0,-1.2,.25);}
+  if(hv){P(hip,tbox(2.4,1.2,.5,{tx:.8}),'B',0,-2.2,1.6,-.1);P(shin,tbox(2.9,.5,2.7,{tx:.85}),'A',0,-2.12,.35);}
+  if(ar>=3)P(shin,tbox(1.5,1.7,.22),'M',0,-1.2,1.24,.06);
   P(hip,gc(.9,.9,2.1),'D',0,-2.95,.35,0,0,R);
   P(hip,tbox(1.5,1.2,.6,{tx:.7,bx:.7}),'A',0,-2.95,1.25);
   // lower leg, origin at the knee
@@ -307,37 +308,48 @@ function mechGeo(s){
   P(base,tbox(4.4,1.6,2.7,{bx:.62,bz:.8}),'B',0,6.0,0);
   P(base,gc(.55,.55,5.4,10),'D',0,5.9,0,0,0,R);
   P(base,tbox(1.5,1.5,.5,{bx:.6}),'A',0,5.8,1.4);
-  P(base,tbox(.45,1.7,2.3,{bz:.7}),'A',2.95,5.7,.1);P(base,tbox(.45,1.7,2.3,{bz:.7}),'A',-2.95,5.7,.1);
+  if(!lt){P(base,tbox(.45,1.7,2.3,{bz:.7}),'A',2.95,5.7,.1);P(base,tbox(.45,1.7,2.3,{bz:.7}),'A',-2.95,5.7,.1);}
+  if(hv){P(base,tbox(2.2,1.6,.45,{bx:.7}),'A',0,5.7,-1.5);P(base,tbox(.5,2.3,2.7,{bz:.7}),'B',3.35,5.4,.1);P(base,tbox(.5,2.3,2.7,{bz:.7}),'B',-3.35,5.4,.1);}
   P(base,gc(1.45,1.6,.8,16),'D',0,7.05,0);
-  // torso, origin at the waist ring
-  P(tor,tbox(3.9,1.7,3.0,{bx:.78,bz:.8}),'B',0,.85,0);
-  P(tor,tbox(5.6,2.7,3.9,{tx:.8,tz:.72}),'A',0,3.0,.05);
-  P(tor,tbox(3.3,1.7,1.7,{tx:.7,tz:.45,bz:.7}),'A',0,2.4,2.35);
-  P(tor,tbox(2.3,1.0,1.3,{tx:.7,tz:.5,tdz:-.3}),'G',0,3.55,1.7);
-  P(tor,tbox(.16,1.05,1.35,{tz:.5,tdz:-.3}),'D',0,3.57,1.72);
+  // torso, origin at the waist ring: light is slim with a sensor dish, heavy is wide with twin pods and extra plate
+  P(tor,tbox(3.9*cw,1.7,3.0,{bx:.78,bz:.8}),'B',0,.85,0);
+  P(tor,tbox(5.6*cw,2.7,3.9,{tx:.8,tz:.72}),'A',0,3.0,.05);
+  P(tor,tbox(3.3*cw,1.7,1.7,{tx:.7,tz:.45,bz:.7}),'A',0,2.4,2.35);
+  P(tor,tbox(lt?3.0:2.3,1.0,1.3,{tx:.7,tz:.5,tdz:-.3}),'G',0,3.55,1.7);
+  if(!lt)P(tor,tbox(.16,1.05,1.35,{tz:.5,tdz:-.3}),'D',0,3.57,1.72);
   P(tor,tbox(2.7,.2,1.5),'B',0,4.14,1.35);
   P(tor,gs(.32),'L',0,1.85,3.1);
-  P(tor,tbox(3.7,2.5,1.5,{tx:.8,tz:.7}),'D',0,2.9,-2.4);
-  for(let i=0;i<5;i++)P(tor,tbox(3.2,.12,.7),'M',0,2.0+i*.38,-3.2);
-  P(tor,gc(.36,.42,1.7,10),'D',1.15,4.6,-2.5,-.2);P(tor,gc(.36,.42,1.7,10),'D',-1.15,4.6,-2.5,-.2);
+  if(hv){P(tor,tbox(1.9,1.5,.35,{tx:.8}),'B',1.55,3.0,2.05,-.25);P(tor,tbox(1.9,1.5,.35,{tx:.8}),'B',-1.55,3.0,2.05,-.25);P(tor,tbox(4.4,.9,.4),'B',0,1.3,1.75);}
+  P(tor,tbox(3.7*cw,2.5,1.5,{tx:.8,tz:.7}),'D',0,2.9,-2.4);
+  for(let i=0;i<5;i++)P(tor,tbox(3.2*cw,.12,.7),'M',0,2.0+i*.38,-3.2);
+  const stacks=1+(hv?1:0)+(U.sinks||0);
+  for(let i=0;i<stacks;i++)for(const sx of[-1,1])P(tor,gc(.36,.42,1.7,10),'D',sx*1.15,4.6-i*.28,-2.5-i*.72,-.2);
+  const ax=4.1*cw;
   for(const sx of[-1,1]){
-    P(tor,gs(1.2),'D',sx*3.5,3.3,0);
-    P(tor,tbox(2.4,1.7,3.2,{tx:.55,tz:.75}),'B',sx*4.15,4.05,0,0,0,-sx*.28);
-    P(tor,tbox(1.3,2.0,1.5,{bx:.85}),'B',sx*4.1,1.9,0);
-    P(tor,gc(.7,.7,1.6,12),'D',sx*4.1,.9,0,0,0,R);
-    P(tor,tbox(1.6,1.7,4.4,{tx:.85}),'A',sx*4.1,.75,1.5);
+    P(tor,gs(lt?.95:1.2),'D',sx*3.5*cw,3.3,0);
+    if(!lt)P(tor,tbox(hv?3.0:2.4,hv?2.0:1.7,hv?3.8:3.2,{tx:.55,tz:.75}),'B',sx*(ax+.05),hv?4.2:4.05,0,0,0,-sx*.28);
+    if(hv)P(tor,tbox(.5,2.2,3.0,{bz:.8}),'A',sx*(ax+1.3),2.6,0,0,0,-sx*.12);
+    P(tor,tbox(lt?1.0:1.3,2.0,lt?1.2:1.5,{bx:.85}),'B',sx*ax,1.9,0);
+    P(tor,gc(.7,.7,1.6,12),'D',sx*ax,.9,0,0,0,R);
+    P(tor,tbox(lt?1.2:1.6,lt?1.3:1.7,lt?3.4:4.4,{tx:.85}),'A',sx*ax,.75,lt?1.2:1.5);
   }
-  P(tor,gc(.45,.45,3.4,12),'D',4.1,.8,4.9,R);P(tor,gc(.6,.6,.7,12),'D',4.1,.8,6.4,R);P(tor,gc(.25,.25,2,8),'M',4.1,1.5,4.2,R);
-  for(const dx of[-.36,.36]){P(tor,gc(.26,.26,3.0,10),'D',-4.1+dx,.95,4.8,R);P(tor,gc(.34,.34,.35,10),'M',-4.1+dx,.95,6.2,R);}
-  P(tor,gc(.2,.2,2.4,8),'D',-4.1,.3,4.4,R);
-  P(tor,tbox(1.2,.8,1.4),'D',1.7,4.45,-.4);
-  P(tor,tbox(2.6,1.6,2.8,{tx:.9}),'B',1.7,5.3,-.4,-.12);
-  for(const dx of[-.75,0,.75])for(const dy of[-.38,.38])P(tor,gc(.3,.3,.3,10),'D',1.7+dx,5.47+dy,1.02,R-.12);
-  P(tor,gc(.06,.06,3.2,6),'D',-2.1,5.8,-1.4);P(tor,gs(.2),'D',-2.1,7.4,-1.4);P(tor,gc(.7,.5,.25,12),'M',-1.9,4.5,-.6);
-  return MG[s]={hip:mergeParts(hip,s),shin:mergeParts(shin,s),base:mergeParts(base,s),tor:mergeParts(tor,s)};
+  const cz=(U.cannon||0)*.4;
+  if(lt){P(tor,gc(.26,.26,2.6+cz,10),'D',ax,.8,3.9+cz/2,R);P(tor,gc(.36,.36,.4,10),'D',ax,.8,5.2+cz,R);}
+  else{P(tor,gc(hv?.6:.45,hv?.6:.45,3.4+cz,12),'D',ax,.8,4.9+cz/2,R);P(tor,gc(hv?.8:.6,hv?.8:.6,.7,12),'D',ax,.8,6.4+cz,R);P(tor,gc(.25,.25,2,8),'M',ax,1.5,4.2,R);if(hv)P(tor,gc(.3,.3,2.6,8),'D',ax,.1,4.6,R);}
+  const lr=.34+(U.laser||0)*.07;
+  for(const dx of(lt?[0]:[-.36,.36])){P(tor,gc(hv?.33:.26,hv?.33:.26,lt?2.2:3.0,10),'D',-ax+dx,.95,lt?3.9:4.8,R);P(tor,gc(lr,lr,.35,10),U.laser?'L':'M',-ax+dx,.95,lt?5.05:6.2,R);}
+  if(!lt)P(tor,gc(.2,.2,2.4,8),'D',-ax,.3,4.4,R);
+  const pods=lt?[]:(hv||U.missile>=2)?[1.7,-1.7]:[1.7];
+  for(const px of pods){P(tor,tbox(1.2,.8,1.4),'D',px,4.45,-.4);P(tor,tbox(2.6,1.6,2.8,{tx:.9}),'B',px,5.3,-.4,-.12);
+    for(const dx of[-.75,0,.75])for(const dy of[-.38,.38])P(tor,gc(.3,.3,.3,10),'D',px+dx,5.47+dy,1.02,R-.12);}
+  if(lt){P(tor,gc(.1,.1,1.3,6),'D',1.2,4.7,-.6);P(tor,gc(1.35,.9,.3,14),'M',1.2,5.4,-.6,-.5);P(tor,gc(.05,.05,3.4,6),'D',-1.6,5.9,-1.2);P(tor,gc(.05,.05,2.6,6),'D',-1.1,5.5,-1.5);}
+  else if(pods.length<2){P(tor,gc(.06,.06,3.2,6),'D',-2.1,5.8,-1.4);P(tor,gs(.2),'D',-2.1,7.4,-1.4);P(tor,gc(.7,.5,.25,12),'M',-1.9,4.5,-.6);}
+  if(ar>=1)for(const sx of[-1,1])P(tor,tbox(1.5,1.3,.22),'M',sx*1.5*cw,3.1,hv?2.32:2.0,-.25);
+  if(ar>=2)for(const sx of[-1,1])P(tor,tbox(1.9,.22,2.4),'M',sx*(ax+.25),lt?4.45:hv?5.35:5.0,0,0,0,-sx*.28);
+  return MG[key]={hip:mergeParts(hip,s),shin:mergeParts(shin,s),base:mergeParts(base,s),tor:mergeParts(tor,s)};
 }
-function buildMech(s,A,B){
-  const geo=mechGeo(s),mats={A,B,D:M.dark,G:M.glass,L:M.lamp,M:M.metal},g=new T.Group(),legs=[];
+function buildMech(s,A,B,k,up){
+  const geo=mechGeo(s,k,up),mats={A,B,D:M.dark,G:M.glass,L:M.lamp,M:M.metal},g=new T.Group(),legs=[];
   const fill=(par,parts)=>{for(const p of parts){const m=new T.Mesh(p.geo,mats[p.key]);m.castShadow=m.receiveShadow=true;par.add(m);}};
   fill(g,geo.base);
   for(const sx of[-1,1]){
@@ -358,7 +370,7 @@ function addUnit(o){
 function mech(cls,team,x,z,name,opt){
   const c=CLS[cls],isP=opt&&opt.isPlayer;
   const A=team?M.red:(isP?M.you:M.blue),B=team?M.redD:(isP?M.youD:M.blueD);
-  const m=buildMech(c.s,A,B);
+  const m=buildMech(c.s,A,B,cls,isP?UPL:null);
   return addUnit(Object.assign({kind:'mech',cls:c,team,x,z,name:name||c.label,mesh:m.g,parts:m,maxhp:c.armor*(isP?1.4*(1+.15*(UPL.armor||0)):(team?1:1+.1*(UPL.lance||0))),
     r:c.r,h:8.15*c.s,eye:10.6*c.s,hc:6.2*c.s,hitR:5.4*c.s,armed:true,weps:Object.keys(c.wep)},opt||{}));
 }
@@ -476,18 +488,24 @@ function damage(u,d,src){
 function kill(u,src){
   u.alive=false;u.hp=0;u.deadT=G.t;
   boom(new T.Vector3(u.pos.x,u.hc,u.pos.z),u.kind==='struct'?14:9);sfx('boom',u.pos);
-  u.mesh.traverse(o=>{if(o.isMesh)o.material=M.wreck;});
+  u.mesh.traverse(o=>{if(o.isMesh){if(!o.userData.m0)o.userData.m0=o.material;o.material=M.wreck;}});
   if(u.kind==='mech'){u.mesh.rotation.x=-1.35;u.mesh.position.y=1.6*u.cls.s;u.mesh.visible=true;}
   else if(u.kind==='struct')u.mesh.scale.y=.3;
   else u.mesh.rotation.z=.5;
   if(src&&src.team===0&&u.team===1){G.stats.kills++;if(src.isPlayer)G.stats.pk++;}
   say((u.team?'':'FRIENDLY ')+u.name+' destroyed');
   G.sel=G.sel.filter(s=>s!==u);
-  if(u.isLead&&G.player&&G.player.alive){
+  if(u.isLead&&G.player&&G.player.alive&&!G.mission.respawn){
     G.cmd=2;G.orderText='';G.orderMark=null;const sl=[{ox:20,oz:-17},{ox:-20,oz:-17}];let n=0;
     for(const v of G.lance)if(v.alive&&!v.isPlayer){v.cmdable=true;v.slot=sl[n++%2];v.order=Object.assign({type:'follow',leader:G.player},v.slot);}
     say('Lance lead is down. You have command.',6);sfx('warn');if(G.view==='command')refreshChips();
   }
+}
+function revive(u,x,z,yaw){
+  u.alive=true;u.hp=u.maxhp;u.heat=0;u.shut=0;u.deadT=undefined;u.target=null;u.spd=0;u.twist=0;u.pitch=0;u.yaw=yaw;u.pos.set(x,0,z);
+  u.mesh.traverse(o=>{if(o.isMesh&&o.userData.m0)o.material=o.userData.m0;});u.mesh.rotation.x=0;u.mesh.position.set(x,0,z);
+  for(const k of u.weps){u.cd[k]=0;u.ammo[k]=u.isPlayer?u.cls.wep[k].ammo+(k==='missile'?4*(UPL.missile||0):0):Infinity;}
+  if(u.isPlayer){u.mesh.visible=G.view!=='cockpit';say('Back in the fight');sfx('restart');}
 }
 function updateShots(dt){
   for(const s of G.shots){
@@ -703,12 +721,12 @@ function tapCommand(x,y){
   if(!sel.length){say('Select a mech first');return;}
   if(best&&best.team===1){
     for(const u of sel){u.order={type:'attack',target:best};u.target=best;u.aiT=0;}
-    say(names(sel)+': attack '+best.name);sfx('order');G.marks.push({x:best.pos.x,z:best.pos.z,t:1.2,c:'#ff7a5c'});return;
+    sel.forEach(u=>{u.manualT=G.t;});say(names(sel)+': attack '+best.name);sfx('order');G.marks.push({x:best.pos.x,z:best.pos.z,t:1.2,c:'#ff7a5c'});return;
   }
   ray.setFromCamera({x:x/W*2-1,y:-(y/H*2-1)},cam);const hit=ray.ray.intersectPlane(GROUND,new T.Vector3());
   if(!hit)return;
   sel.forEach((u,i)=>{const a=i*2.1,r=i?14:0;u.order={type:'move',x:clamp(hit.x+Math.cos(a)*r,-480,480),z:clamp(hit.z+Math.sin(a)*r,-480,480)};});
-  say(names(sel)+': move');sfx('order');G.marks.push({x:hit.x,z:hit.z,t:1.2,c:'#8ff0c0'});
+  sel.forEach(u=>{u.manualT=G.t;});say(names(sel)+': move');sfx('order');G.marks.push({x:hit.x,z:hit.z,t:1.2,c:'#8ff0c0'});
 }
 const names=a=>a.length===G.lance.filter(u=>u.alive).length&&a.length>1?'Lance':a.map(u=>u.name).join(', ');
 function refreshChips(){
@@ -719,7 +737,7 @@ function refreshChips(){
   const alive=mine.filter(u=>u.alive);
   mk('ALL',G.sel.length===alive.length&&alive.length>1,()=>{G.sel=alive.slice();refreshChips();});
   mk('FORM UP',false,()=>{
-    let n=0;for(const u of G.sel)if(!u.isPlayer&&u.alive&&G.player.alive){u.order=Object.assign({type:'follow',leader:G.player},u.slot);n++;}
+    let n=0;for(const u of G.sel)if(!u.isPlayer&&u.alive&&G.player.alive){u.order=Object.assign({type:'follow',leader:G.player},u.slot);u.manualT=G.t;n++;}
     say(n?'Forming up on you':'Select lancemates to form up');if(n)sfx('order');
   });
   const s=document.createElement('span');s.textContent=(G.cmd<2?(G.cmd?'Corporal: you command Wren. ':'Recruit: you command only your own mech. '):'')+'Tap ground: move. Tap enemy: attack. Drag: pan. Pinch: zoom.';c.appendChild(s);
@@ -809,7 +827,7 @@ function applyLeadGoal(){
 }
 const foe=(cls,x,z,order,yaw)=>{const u=mech(cls,1,clamp(x,-475,475),clamp(z,-475,475),null,{yaw:yaw||Math.PI});u.order=order||{type:'guard',x:u.pos.x,z:u.pos.z,leash:190};return u;};
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
-const PACKS=[['basin','Basin Campaign','Mixed objectives. A balanced lance fits best.'],['scout','Fast Movers','Scout pack: timed missions where speed beats armor.'],['assault','Heavy Metal','Assault pack: fortified targets where armor and firepower win.']];
+const PACKS=[['basin','Basin Campaign','Mixed objectives. A balanced lance fits best.'],['scout','Fast Movers','Scout pack: timed missions where speed beats armor.'],['assault','Heavy Metal','Assault pack: fortified targets where armor and firepower win.'],['skirmish','Skirmish: Red vs Blue','Four on four against an AI team. Everyone respawns, including you.']];
 const hostilesLeft=f=>G.units.filter(u=>u.alive&&u.team===1&&(!f||f(u))).length;
 function padMark(x,z,r){const m=new T.Mesh(CYL,new T.MeshBasicMaterial({color:0x8ff0c0,transparent:true,opacity:.35,depthWrite:false}));m.scale.set(r,.3,r);m.position.set(x,.2,z);world.add(m);
   const b=new T.Mesh(CYL,M.lamp);b.scale.set(.5,26,.5);b.position.set(x,13,z);world.add(b);return[m,b];}
@@ -980,6 +998,85 @@ const MISSIONS=[
   obj(){return'Stop the column: wave '+this.wave+'/3 · '+this.all.filter(u=>u.alive).length+' hostiles left';},
   leadGoal(L){return leadHunt(L,330,{type:'move',x:0,z:-165,label:'Hold in front of the base'},0,-270);}
 }];
+const TEAMCOL=[0x4aa3ff,0xff4a3a,0xf2f2f2],TEAMNAME=['Blue','Red'];
+function flagMesh(t){const g=new T.Group();cyl(g,.28,15,M.dark,0,7.5,0);const m=new T.Mesh(BOX,new T.MeshStandardMaterial({color:TEAMCOL[t],emissive:TEAMCOL[t],emissiveIntensity:.45,roughness:.8}));m.scale.set(5.4,3.2,.25);m.position.set(2.9,13,0);g.add(m);world.add(g);return g;}
+function basePad(x,z,t,r){const m=new T.Mesh(CYL,new T.MeshBasicMaterial({color:TEAMCOL[t],transparent:true,opacity:.3,depthWrite:false}));m.scale.set(r,.3,r);m.position.set(x,.2,z);world.add(m);return m;}
+function botOrder(u,o){
+  if(u.isPlayer||G.t-(u.manualT===undefined?-99:u.manualT)<30)return;
+  if((o.type==='move'||o.type==='guard')&&Math.hypot(o.x-u.pos.x,o.z-u.pos.z)<9&&u.order&&u.order.type==='guard')return;
+  const a=u.order,same=a&&a.type===o.type&&(o.type==='attack'?a.target===o.target:o.type==='follow'?a.leader===o.leader:Math.hypot(a.x-o.x,a.z-o.z)<6);
+  if(!same){u.order=o;if(o.type==='attack'){u.target=o.target;u.aiT=0;}}
+}
+const redTeam=()=>[['light',-36,392],['medium',36,392],['medium',-70,415],['heavy',70,415]].map(d=>{const u=foe(d[0],d[1],d[2]);u.sensor=200;return u;});
+MISSIONS.push(
+{id:'ctf',pack:'skirmish',tag:'RED VS BLUE · CAPTURE THE FLAG',name:'Capture the Flag',brief:'Walk over the red flag at the north base to take it, then carry it back to your own flag to score. Your flag must be at home to score. Touch your own dropped flag to send it home. First to three captures, or the lead after eight minutes.',
+  respawn:16,spawnX:190,
+  base(t){return t?{x:0,z:405,yaw:Math.PI}:{x:0,z:-405,yaw:0};},
+  setup(){
+    spawnLance(0,-385,0);this.red=redTeam();this.score=[0,0];this.left=480;this.aiT=0;
+    this.flags=[0,1].map(t=>{const h=this.base(t);basePad(h.x,h.z,t,18);return{team:t,hx:h.x,hz:h.z,x:h.x,z:h.z,carrier:null,home:true,dropT:0,mesh:flagMesh(t)};});
+    scatter(30,(x,z,r)=>Math.hypot(x,z-405)<95||Math.hypot(x,z+405)<95);
+  },
+  sendHome(f,why){f.carrier=null;f.home=true;f.x=f.hx;f.z=f.hz;if(why)say(TEAMNAME[f.team]+' flag '+why,3);},
+  update(dt){
+    this.left-=dt;
+    for(const f of this.flags){
+      if(f.carrier){
+        const c=f.carrier;
+        if(!c.alive){f.carrier=null;f.dropT=20;say(TEAMNAME[f.team]+' flag dropped',3);}
+        else{f.x=c.pos.x;f.z=c.pos.z;const own=this.flags[c.team];
+          if(own.home&&Math.hypot(f.x-own.hx,f.z-own.hz)<16){this.score[c.team]++;say(TEAMNAME[c.team].toUpperCase()+' SCORES · Blue '+this.score[0]+' : '+this.score[1]+' Red',5);sfx(c.team?'warn':'lock');this.sendHome(f);}}
+      }else{
+        if(!f.home){f.dropT-=dt;if(f.dropT<=0)this.sendHome(f,'returned');}
+        for(const u of G.units){
+          if(!u.alive||u.kind!=='mech'||Math.hypot(u.pos.x-f.x,u.pos.z-f.z)>14)continue;
+          if(u.team!==f.team){f.carrier=u;f.home=false;say((u.isPlayer?'You have':TEAMNAME[u.team]+' has')+' the '+TEAMNAME[f.team].toLowerCase()+' flag',4);sfx(u.team?'warn':'order');break;}
+          else if(!f.home){this.sendHome(f,'returned');break;}
+        }
+      }
+      f.mesh.position.set(f.x,f.carrier?f.carrier.hc+f.carrier.hitR*.5:0,f.z);
+    }
+    this.aiT-=dt;if(this.aiT<=0){this.aiT=1;this.think(0);this.think(1);}
+    if(this.score[0]>=3)end(true,'Blue captured three flags.');else if(this.score[1]>=3)end(false,'Red captured three flags.');
+    else if(this.left<=0)end(this.score[0]>this.score[1],this.score[0]>this.score[1]?'Blue led at the whistle.':'Time expired without a Blue lead.');
+  },
+  think(t){
+    const mine=this.flags[t],theirs=this.flags[1-t],bots=G.units.filter(u=>u.alive&&u.kind==='mech'&&u.team===t&&!u.isPlayer);
+    bots.forEach((u,i)=>{
+      let o;
+      if(theirs.carrier===u)o={type:'move',x:mine.hx,z:mine.hz};
+      else if(mine.carrier&&mine.carrier.alive&&i!==2)o={type:'attack',target:mine.carrier};
+      else if(!mine.home&&!mine.carrier&&i===1)o={type:'move',x:mine.x,z:mine.z};
+      else if(i===0&&bots.length>2)o={type:'guard',x:mine.hx,z:mine.hz+(t?-42:42),leash:130};
+      else if(theirs.carrier&&theirs.carrier.team===t)o={type:'follow',leader:theirs.carrier,ox:i%2?16:-16,oz:-16};
+      else o={type:'move',x:theirs.x,z:theirs.z};
+      botOrder(u,o);
+    });
+  },
+  obj(){const P=G.player,mine=this.flags[0],theirs=this.flags[1];return'CTF · Blue '+this.score[0]+' : '+this.score[1]+' Red · '+fmt(this.left)+(theirs.carrier===P?' · YOU HAVE THE FLAG: go home':mine.carrier?' · OUR FLAG IS TAKEN':!mine.home?' · our flag is down: touch it':'');},
+  navs(){const P=G.player,mine=this.flags[0],theirs=this.flags[1],n=[];if(theirs.carrier===P)n.push({x:mine.hx,z:mine.hz});else n.push({x:theirs.x,z:theirs.z});if(!mine.home)n.push({x:mine.x,z:mine.z});return n;},
+  leadGoal(){return null;}
+},
+{id:'koth',pack:'skirmish',tag:'RED VS BLUE · HOLD THE FLAG',name:'King of the Hill',brief:'Hold the flag circle at the centre of the map. A team scores one point a second while it has a mech inside the circle and the other team has none. First to 120 points wins.',
+  respawn:10,
+  base(t){return t?{x:0,z:405,yaw:Math.PI}:{x:0,z:-405,yaw:0};},
+  setup(){
+    spawnLance(0,-385,0);this.red=redTeam();this.score=[0,0];this.aiT=0;this.hold=-1;
+    this.pad=basePad(0,0,2,46);flagMesh(2);basePad(0,-405,0,18);basePad(0,405,1,18);
+    scatter(30,(x,z,r)=>Math.hypot(x,z-405)<95||Math.hypot(x,z+405)<95||Math.hypot(x,z)<75);
+  },
+  update(dt){
+    const n=[0,0];for(const u of G.units)if(u.alive&&u.kind==='mech'&&Math.hypot(u.pos.x,u.pos.z)<46)n[u.team]++;
+    const h=n[0]&&!n[1]?0:n[1]&&!n[0]?1:n[0]&&n[1]?2:-1;
+    if(h!==this.hold){this.hold=h;this.pad.material.color.set(h===2?0xffd36b:h<0?TEAMCOL[2]:TEAMCOL[h]);if(h===0||h===1){say(TEAMNAME[h]+' holds the hill',2.5);sfx(h?'warn':'order');}}
+    if(h===0||h===1)this.score[h]+=dt;
+    this.aiT-=dt;if(this.aiT<=0){this.aiT=1;let i=0;for(const u of G.units)if(u.alive&&u.kind==='mech'&&!u.isPlayer){const a=(i++)*1.6;botOrder(u,{type:'guard',x:Math.cos(a)*22,z:Math.sin(a)*22,leash:150});}}
+    if(this.score[0]>=120)end(true,'Blue held the hill.');else if(this.score[1]>=120)end(false,'Red held the hill.');
+  },
+  obj(){return'Hold the hill · Blue '+Math.floor(this.score[0])+' : '+Math.floor(this.score[1])+' Red (120 wins) · '+(this.hold===0?'BLUE HOLDS':this.hold===1?'RED HOLDS':this.hold===2?'CONTESTED':'empty');},
+  navs(){return[{x:0,z:0}];},
+  leadGoal(){return null;}
+});
 MISSIONS.forEach(m=>{m.pack=m.pack||'basin';});MISSIONS[0].navs=function(){return this.phase===2?[this.lz]:[];};
 function end(win,text){if(G.result)return;G.result={win,text};G.endT=2.6;say(win?'MISSION COMPLETE':'MISSION FAILED',6);}
 function startMission(m){
@@ -996,7 +1093,7 @@ function startMission(m){
 /* ---------- menus ---------- */
 function loadSave(){try{return JSON.parse(localStorage.getItem('ironlance.v1'))||{};}catch(e){return{};}}
 function storeSave(s){try{localStorage.setItem('ironlance.v1',JSON.stringify(s));}catch(e){}}
-const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v1.6 mission packs</div>';
+const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v1.7 skirmish</div>';
 function showMenu(){
   G.state='menu';$('top').classList.add('hide');$('fire').classList.add('hide');$('cmd').classList.add('hide');$('menu').classList.remove('hide');
   const sv=loadSave();
@@ -1094,7 +1191,12 @@ function update(dt){
     G.leadT-=dt;if(G.leadT<=0){G.leadT=1;applyLeadGoal();}
     const m=G.orderMark;G.inPos=d2(p,G.lead)<125||(m&&m!==G.lead&&m.alive&&d2(p,m)<210);G.comp.t+=dt;if(G.inPos)G.comp.ok+=dt;
   }
-  if(!G.result){if(!p.alive)end(false,'Your mech was destroyed.');else G.mission.update(dt);}
+  if(G.mission.respawn)for(const u of G.units){
+    if(u.alive||u.kind!=='mech')continue;
+    u.rsT=(u.rsT===undefined?G.mission.respawn:u.rsT)-dt;
+    if(u.rsT<=0){u.rsT=undefined;const b=G.mission.base(u.team),sp=G.mission.spawnX||0;revive(u,b.x+(sp?(rand()<.5?-sp:sp):0)+rand(-30,30),b.z+rand(-12,12),b.yaw);collide(u);}
+  }
+  if(!G.result){if(!p.alive&&!G.mission.respawn)end(false,'Your mech was destroyed.');else G.mission.update(dt);}
   else{G.endT-=dt;if(G.endT<=0)showDebrief();}
 }
 function placeCamera(){
@@ -1168,6 +1270,7 @@ function drawHUD(){
     hx.textAlign='left';hx.fillStyle='#dfe8ee';hx.fillText('ARMOR',rx-R-gw-14,gy-fs);bar(rx-R-gw-14,gy,gw,12,p.hp/p.maxhp,hpCol(p.hp/p.maxhp));
     hx.fillText('SPEED '+Math.round(Math.abs(p.spd)*3.6)+' kph',rx-R-gw-14,gy+26+fs*.2);
     hx.fillText('HEAT',rx+R+14,gy-fs);bar(rx+R+14,gy,gw,12,p.heat/100,p.heat>75?'#ff5a3c':p.heat>50?'#ffd36b':'#6fb7ff');
+    if(!p.alive&&G.mission.respawn&&p.rsT!==undefined){hx.fillStyle='#ffd36b';hx.textAlign='center';hx.font='700 '+fs*1.5+'px system-ui';hx.fillText('DESTROYED · respawn in '+Math.ceil(p.rsT),cx,H*.3);hx.font='600 '+fs+'px system-ui,sans-serif';}
     if(p.shut>0){hx.fillStyle='#ff5a3c';hx.textAlign='center';hx.font='700 '+fs*1.5+'px system-ui';hx.fillText('SHUTDOWN  '+p.shut.toFixed(1),cx,H*.3);hx.font='600 '+fs+'px system-ui,sans-serif';}
     // stick
     if(stick.id!==null){const SR=Math.min(W,H)*.14;hx.strokeStyle='rgba(223,232,238,.5)';hx.lineWidth=2;hx.beginPath();hx.arc(stick.ox,stick.oy,SR,0,7);hx.stroke();
