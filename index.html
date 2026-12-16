@@ -89,7 +89,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 'use strict';
-const BUILD='MECH-20261216-1658Z', BUILT='2026-12-16 16:58:46';
+const BUILD='MECH-20261216-1908Z', BUILT='2026-12-16 19:08:35';
 const T=THREE, $=id=>document.getElementById(id);
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -976,29 +976,42 @@ addEventListener('keydown',e=>{keys[e.code]=true;
   if(e.code==='KeyP')togglePause();
 });
 addEventListener('keyup',e=>{keys[e.code]=false;});
-function onOri(e){
-  if(e.beta==null||e.gamma==null)return;
-  tilt.ok=true;
-  const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180;
-  const ux=-Math.cos(b)*Math.sin(g),uy=Math.sin(b),uz=Math.cos(b)*Math.cos(g);
-  const ang=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(window.orientation||0);
+/* tilt: gravity straight from the motion sensor when the browser provides it (no Euler-angle singularity when the phone is held upright in landscape); orientation angles are the fallback */
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent);let grav=null,gravT=0;
+function applyTilt(ux,uy,uz,src){
+  tilt.ok=true;tilt.src=src;
+  const ang=(screen.orientation&&typeof screen.orientation.angle==='number')?screen.orientation.angle:(window.orientation||0);tilt.ang=ang;
   let sx,sy;
   if(ang===90){sx=-uy;sy=ux;}else if(ang===270||ang===-90){sx=uy;sy=-ux;}else if(ang===180){sx=-ux;sy=-uy;}else{sx=ux;sy=uy;}
   const pit=Math.atan2(uz,sy);
   if(tilt.p0===null)tilt.p0=pit;
   const dead=(v,d)=>Math.abs(v)<d?0:(v-Math.sign(v)*d)/(1-d);
+  tilt.rawS=-sx;tilt.rawP=angDiff(pit,tilt.p0);
   tilt.steer=dead(clamp(-sx/.42,-1,1),.12);
-  tilt.thr=dead(clamp(angDiff(pit,tilt.p0)/.42,-1,1),.15);
+  tilt.thr=dead(clamp(tilt.rawP/.34,-1,1),.12);
+}
+function onMotion(e){
+  const a=e.accelerationIncludingGravity;if(!a||a.x==null||a.y==null||a.z==null)return;
+  const k=IOS?-1:1,l=Math.hypot(a.x,a.y,a.z);if(l<5||l>15)return;
+  const x=a.x*k/l,y=a.y*k/l,z=a.z*k/l;
+  if(!grav)grav=[x,y,z];else{grav[0]+=(x-grav[0])*.22;grav[1]+=(y-grav[1])*.22;grav[2]+=(z-grav[2])*.22;}
+  gravT=performance.now();applyTilt(grav[0],grav[1],grav[2],'motion');
+}
+function onOri(e){
+  if(e.beta==null||e.gamma==null||performance.now()-gravT<400)return;
+  const b=e.beta*Math.PI/180,g=e.gamma*Math.PI/180;
+  applyTilt(-Math.cos(b)*Math.sin(g),Math.sin(b),Math.cos(b)*Math.cos(g),'angles');
 }
 async function toggleTilt(){
-  if(tilt.on){tilt.on=false;removeEventListener('deviceorientation',onOri);$('bTilt').classList.remove('on');say('Tilt steering off');return;}
+  if(tilt.on){tilt.on=false;removeEventListener('deviceorientation',onOri);removeEventListener('devicemotion',onMotion);$('bTilt').classList.remove('on');say('Tilt steering off');return;}
   try{
     if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
       const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){say('Motion permission denied');return;}
     }
+    if(typeof DeviceMotionEvent!=='undefined'&&typeof DeviceMotionEvent.requestPermission==='function'){try{await DeviceMotionEvent.requestPermission();}catch(e){}}
   }catch(e){}
-  tilt.on=true;tilt.ok=false;tilt.p0=null;tilt.steer=tilt.thr=0;addEventListener('deviceorientation',onOri);$('bTilt').classList.add('on');
-  say('Tilt on: hold your neutral position now. Toggle to recenter.');
+  tilt.on=true;tilt.ok=false;tilt.p0=null;tilt.steer=tilt.thr=0;grav=null;gravT=0;addEventListener('deviceorientation',onOri);addEventListener('devicemotion',onMotion);$('bTilt').classList.add('on');
+  say('Tilt on: hold the phone how you like to fly it. That is neutral. Toggle TILT to recenter.',6);
   setTimeout(()=>{if(tilt.on&&!tilt.ok)say('No tilt data here. It needs a phone and an https page such as GitHub Pages.',7);},1600);
 }
 function getInput(){
@@ -1716,7 +1729,7 @@ function startMission(m){
 /* ---------- menus ---------- */
 function loadSave(){try{return JSON.parse(localStorage.getItem('ironlance.v1'))||{};}catch(e){return{};}}
 function storeSave(s){try{localStorage.setItem('ironlance.v1',JSON.stringify(s));}catch(e){}}
-const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.8 transit flight</div>';
+const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.8.1 tilt fix</div>';
 /* ---------- space flight: the transit between worlds ---------- */
 const SP={scene:new T.Scene(),grp:null,ship:{pos:new T.Vector3(),yaw:0,pitch:0,roll:0,spd:60,hull:100,hits:0,hitT:0},rocks:[],gates:[],gi:0,t:0,dest:null,flash:0,par:0,missT:0};
 (function(){
@@ -1749,7 +1762,7 @@ function buildCourse(dest){
 }
 function startFlight(dest){
   initAudio();try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}).catch(()=>{});}catch(e){}
-  buildCourse(dest);G.state='flight';G.paused=false;G.msgs=[];stick.id=aim.id=null;stick.x=stick.y=0;for(const k in held)held[k]=false;
+  buildCourse(dest);if(tilt.on){tilt.p0=null;grav=null;}G.state='flight';G.paused=false;G.msgs=[];stick.id=aim.id=null;stick.x=stick.y=0;for(const k in held)held[k]=false;
   $('menu').classList.add('hide');$('top').classList.remove('hide');$('fire').classList.add('hide');$('cmd').classList.add('hide');$('fly').classList.remove('hide');$('bView').style.display='none';$('bPause').classList.remove('on');
   cam.far=9000;cam.fov=72;cam.updateProjectionMatrix();
   const D=PLANETS.find(q=>q.key===dest);say('Transit to '+(D?D.name:'the next world')+': fly through the twelve rings in order.',7);say(tilt.on?'Tilt is steering.':'Left thumb steers. TILT in the corner switches to tilt steering.',7);
@@ -1791,6 +1804,11 @@ function flightRender(){
   hx.fillText('SPEED '+Math.round(S.spd*3.6)+' kph',W*.1+gw+24,by+6);
   hx.fillStyle='rgba(0,0,0,.45)';const ot='Transit · ring '+Math.min(SP.gi+1,SP.gates.length)+' of '+SP.gates.length+' · '+fmt(SP.t)+' (par '+fmt(SP.par)+')';hx.fillRect(W*.08,H*.035,hx.measureText(ot).width+16,fs*1.7);hx.fillStyle='#ffd36b';hx.fillText(ot,W*.08+8,H*.035+fs*.87);
   if(stick.id!==null){const SR=Math.min(W,H)*.14;hx.strokeStyle='rgba(223,232,238,.5)';hx.lineWidth=2;hx.beginPath();hx.arc(stick.ox,stick.oy,SR,0,7);hx.stroke();hx.fillStyle='rgba(143,240,192,.6)';hx.beginPath();hx.arc(stick.ox+stick.x*SR,stick.oy+stick.y*SR,SR*.38,0,7);hx.fill();}
+  if(tilt.on){const tx=W*.1,ty=H*.3;hx.textAlign='left';hx.font='11px ui-monospace,monospace';hx.fillStyle=tilt.ok?'#8ff0c0':'#ffd36b';
+    hx.fillText(tilt.ok?'TILT '+tilt.src+' · screen '+tilt.ang+'°':'TILT: no sensor data',tx,ty);
+    if(tilt.ok){hx.fillText('turn  '+(tilt.steer>=0?'+':'')+tilt.steer.toFixed(2)+'  (raw '+(tilt.rawS>=0?'+':'')+tilt.rawS.toFixed(2)+')',tx,ty+14);hx.fillText('pitch '+(tilt.thr>=0?'+':'')+tilt.thr.toFixed(2)+'  (raw '+(tilt.rawP>=0?'+':'')+tilt.rawP.toFixed(2)+')',tx,ty+28);
+      hx.fillStyle='rgba(0,0,0,.45)';hx.fillRect(tx,ty+40,90,7);hx.fillRect(tx+100,ty+22,7,50);hx.fillStyle='#8ff0c0';hx.fillRect(tx+45+tilt.steer*43-2,ty+38,4,11);hx.fillRect(tx+98,ty+47-tilt.thr*23-2,11,4);}
+    hx.font='600 '+fs+'px system-ui,sans-serif';}
   hx.textAlign='center';let my=H*.16;for(const m of G.msgs){hx.globalAlpha=clamp(m.t,0,1);const tw=hx.measureText(m.text).width;hx.fillStyle='rgba(0,0,0,.5)';hx.fillRect(W/2-tw/2-8,my-fs*.8,tw+16,fs*1.6);hx.fillStyle='#fff';hx.fillText(m.text,W/2,my);my+=fs*1.8;}hx.globalAlpha=1;
   if(SP.flash>0){hx.fillStyle='rgba(255,60,30,'+clamp(SP.flash,0,.3)+')';hx.fillRect(0,0,W,H);}
   if(G.paused){hx.fillStyle='rgba(0,0,0,.5)';hx.fillRect(0,0,W,H);hx.fillStyle='#fff';hx.font='700 '+fs*2+'px system-ui';hx.fillText('PAUSED',W/2,H/2);}
