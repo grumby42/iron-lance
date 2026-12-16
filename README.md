@@ -30,4 +30,4 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 
 Uses [three.js](https://threejs.org) r160 (MIT), inlined in `index.html`.
 
-Current build: `MECH-20261216-2334Z`
+Current build: `MECH-20261216-2335Z`
