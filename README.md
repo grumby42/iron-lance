@@ -12,6 +12,8 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 - **Walls and keys:** walls and buildings block movement, shots and sight; coloured gates open with matching keycards.
 - **Expeditions:** a peaceful puzzle map with forests, a waterfall and a hidden cavern; no enemies and no clock.
 - **Space flight:** fly the transit between worlds yourself, threading rings through an asteroid belt, with touch, keyboard or tilt.
+- **Dogfights:** fly a combat patrol with a wingman against three waves of raiders, using guns, lock-on missiles and recharging shields. A cleared sky weakens the opening enemy force in your next ground mission on that world.
+- **Racing:** the Lantern Run, a two-lap ring circuit against four rival pilots, with a boost charge refilled by clean rings and slipstreaming.
 - **War college:** an after-action review on every combat debrief, three map-only command drills, and four decision exercises drawn from game theory.
 - **Research:** collect ore samples for materials and spend them in the research lab on new systems.
 - **Night world:** Lumen, under three moons, with glowing forests and a search-and-rescue mission.
@@ -27,4 +29,4 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 
 Uses [three.js](https://threejs.org) r160 (MIT), inlined in `index.html`.
 
-Current build: `MECH-20261216-2247Z`
+Current build: `MECH-20261216-2315Z`
