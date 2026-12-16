@@ -44,6 +44,9 @@ td{padding:3px 14px 3px 0}
 .rank b{color:#ffd36b}.rank select{font:inherit;color:#dfe8ee;background:#11181e;border:1px solid #5d7a8c;border-radius:6px;padding:5px;margin-left:8px}
 h2.pk{margin:16px 0 8px;font-size:17px;color:#ffd36b}h2.pk span{font-size:12px;font-weight:400;color:#dfe8ee;opacity:.75;margin-left:8px}
 table.spec{margin:8px 0 0;font-size:12px}table.spec td{padding:1px 12px 1px 0;vertical-align:top}table.spec td:first-child{color:#8ff0c0;font-weight:600}
+table.aar{font-size:13px;margin:6px 0 0;max-width:760px}table.aar td{padding:5px 12px 5px 0;vertical-align:top}table.aar span{opacity:.7;font-size:12px}
+td.g{font-weight:800;font-size:18px}td.gA{color:#8ff0c0}td.gB{color:#cfe89a}td.gC{color:#ffd36b}td.gD{color:#ff8a70}
+table.wc{margin:10px 0;font-size:15px}table.wc td{padding:4px 12px 4px 0}table.wc td.num{font-weight:700;min-width:28px;text-align:center}table.wc button{min-width:44px;min-height:40px;font-size:18px}
 .shop{margin-top:14px;border-top:1px solid #33444f;padding-top:10px}
 .card.sm{padding:9px;font-size:13px}.card.sm p{margin:4px 0 8px}.card.sm button{min-height:38px}
 .paint{margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:13px;border-top:1px solid #33444f;padding-top:10px}
@@ -80,7 +83,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 'use strict';
-const BUILD='MECH-20261215-1848Z', BUILT='2026-12-15 18:48:25';
+const BUILD='MECH-20261216-1048Z', BUILT='2026-12-16 10:48:38';
 const T=THREE, $=id=>document.getElementById(id);
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -698,7 +701,7 @@ function hitSec(u,p){
   return lx>2.7*s?'armC':lx<-2.7*s?'armL':null;
 }
 function breakSec(u,k,src){
-  u.sec[k]=0;const P=u.parts;
+  u.sec[k]=0;const P=u.parts;if(u.isPlayer)G.stats.parts++;
   if(k==='legs'){u.legged=true;P.legs[0].shin.traverse(o=>{if(o.isMesh){if(!o.userData.m0)o.userData.m0=o.material;o.material=M.wreck;}});}
   else{u.dis[k==='armC'?'cannon':'laser']=true;P[k].visible=false;}
   const a=u.yaw+u.twist,off=k==='legs'?0:(k==='armC'?4:-4)*u.cls.s,q=new T.Vector3(u.pos.x+Math.cos(a)*off,u.pos.y+(k==='legs'?3:8)*u.cls.s,u.pos.z-Math.sin(a)*off);
@@ -719,6 +722,7 @@ function damage(u,d,src,loc){
       d*=m;if(m<1&&src&&src.isPlayer&&G.t-(u.hintT===undefined?-9:u.hintT)>7){u.hintT=G.t;say('Core armor is holding: shoot off its arms, or hit it from behind',4);}}}
   if(u.team===0)d*=u.isPlayer?G.dmgIn:Math.min(1,G.dmgIn+.2);if(u.buffS>G.t)d*=.5;
   if(u.isPlayer)u.lastHitT=G.t;u.lastHurt=G.t;
+  if(u.team===0)G.stats.tk+=d;else if(u.team===1&&src&&src.team===0){if(src.isPlayer){G.stats.pd+=d;if(G.t-(u.allyT===undefined?-9:u.allyT)<3)G.stats.focus+=d;}else{G.stats.ld+=d;u.allyT=G.t;}}
   u.hp-=d;
   if(u.sec&&loc&&u.hp>0){const k=hitSec(u,loc);if(k&&u.sec[k]>0){u.sec[k]-=d*1.25;if(u.sec[k]<=0)breakSec(u,k,src);}}
   if(src&&src.isPlayer&&G.view==='cockpit'){G.stats.dealt+=d;G.stats.hits++;}
@@ -1055,12 +1059,12 @@ function tapCommand(x,y){
   if(!sel.length){say('Select a mech first');return;}
   if(best&&best.team===1){
     for(const u of sel){u.order={type:'attack',target:best};u.target=best;u.aiT=0;}
-    sel.forEach(u=>{u.manualT=G.t;});say(names(sel)+': attack '+best.name);sfx('order');G.marks.push({x:best.pos.x,z:best.pos.z,t:1.2,c:'#ff7a5c'});return;
+    sel.forEach(u=>{u.manualT=G.t;});G.stats.orders++;say(names(sel)+': attack '+best.name);sfx('order');G.marks.push({x:best.pos.x,z:best.pos.z,t:1.2,c:'#ff7a5c'});return;
   }
   ray.setFromCamera({x:x/W*2-1,y:-(y/H*2-1)},cam);const tt=terrainHit(ray.ray.origin,ray.ray.direction,3000),hit=tt===Infinity?null:ray.ray.origin.clone().addScaledVector(ray.ray.direction,tt);
   if(!hit)return;
   sel.forEach((u,i)=>{const a=i*2.1,r=i?14:0;u.order={type:'move',x:clamp(hit.x+Math.cos(a)*r,-480,480),z:clamp(hit.z+Math.sin(a)*r,-480,480)};});
-  sel.forEach(u=>{u.manualT=G.t;});say(names(sel)+': move');sfx('order');G.marks.push({x:hit.x,z:hit.z,t:1.2,c:'#8ff0c0'});
+  sel.forEach(u=>{u.manualT=G.t;});G.stats.orders++;say(names(sel)+': move');sfx('order');G.marks.push({x:hit.x,z:hit.z,t:1.2,c:'#8ff0c0'});
 }
 const names=a=>a.length===G.lance.filter(u=>u.alive).length&&a.length>1?'Lance':a.map(u=>u.name).join(', ');
 function refreshChips(){
@@ -1071,12 +1075,13 @@ function refreshChips(){
   const alive=mine.filter(u=>u.alive);
   mk('ALL',G.sel.length===alive.length&&alive.length>1,()=>{G.sel=alive.slice();refreshChips();});
   mk('FORM UP',false,()=>{
-    let n=0;for(const u of G.sel)if(!u.isPlayer&&u.alive&&G.player.alive){u.order=Object.assign({type:'follow',leader:G.player},u.slot);u.manualT=G.t;n++;}
+    let n=0;for(const u of G.sel)if(!u.isPlayer&&u.alive&&G.player.alive){u.order=Object.assign({type:'follow',leader:G.player},u.slot);u.manualT=G.t;n++;}if(n)G.stats.orders++;
     say(n?'Forming up on you':'Select lancemates to form up');if(n)sfx('order');
   });
   const s=document.createElement('span');s.textContent=(G.cmd<2?(G.cmd?'Corporal: you command Wren. ':'Recruit: you command only your own mech. '):'')+'Tap ground: move. Tap enemy: attack. Drag: pan. Pinch: zoom.';c.appendChild(s);
 }
 function setView(v){
+  const co=!!(G.mission&&G.mission.commandOnly);if(co)v='command';$('bView').style.display=co?'none':'';
   G.view=v;const p=G.player;
   $('fire').classList.toggle('hide',v!=='cockpit');$('cmd').classList.toggle('hide',v!=='command');
   $('bView').textContent=v==='cockpit'?'MAP':'COCKPIT';
@@ -1164,7 +1169,7 @@ function applyLeadGoal(){
 }
 const foe=(cls,x,z,order,yaw)=>{const u=mech(cls,1,clamp(x,-475,475),clamp(z,-475,475),null,{yaw:yaw||Math.PI});u.order=order||{type:'guard',x:u.pos.x,z:u.pos.z,leash:190};return u;};
 const fmt=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
-const PACKS=[['basin','Basin Campaign','Mixed objectives. A balanced lance fits best.'],['scout','Fast Movers','Scout pack: timed missions where speed beats armor.'],['assault','Heavy Metal','Assault pack: fortified targets where armor and firepower win.'],['night','Night Operations','Moonlit missions on Lumen, where the forests glow.'],['explore','Expeditions','Peaceful exploration with puzzles. No enemies and no clock.'],['skirmish','Skirmish: Red vs Blue','Four on four against an AI team. Everyone respawns, including you.']];
+const PACKS=[['basin','Basin Campaign','Mixed objectives. A balanced lance fits best.'],['scout','Fast Movers','Scout pack: timed missions where speed beats armor.'],['assault','Heavy Metal','Assault pack: fortified targets where armor and firepower win.'],['night','Night Operations','Moonlit missions on Lumen, where the forests glow.'],['college','War college','Command drills and decision exercises.'],['explore','Expeditions','Peaceful exploration with puzzles. No enemies and no clock.'],['skirmish','Skirmish: Red vs Blue','Four on four against an AI team. Everyone respawns, including you.']];
 const DIFF={relaxed:{dmg:.55,time:1.5,regen:true},standard:{dmg:1,time:1,regen:false},veteran:{dmg:1.3,time:1,regen:false}};
 const hostilesLeft=f=>G.units.filter(u=>u.alive&&u.team===1&&(!f||f(u))).length;
 function padMark(x,z,r){const m=new T.Mesh(CYL,new T.MeshBasicMaterial({color:0x8ff0c0,transparent:true,opacity:.35,depthWrite:false}));m.scale.set(r,.3,r);m.position.set(x,.2,z);world.add(m);
@@ -1570,7 +1575,96 @@ MISSIONS.push(
     let b=null,bd=1e9;for(const u of this.sv)if(u.alive&&!u.found){const d=d2(L,u);if(d<bd){bd=d;b=u;}}
     return b?{type:'move',x:b.pos.x,z:b.pos.z-12,label:'Search for the next strobe'}:null;}
 });
-const MENV={rescue:'night',valley:'temperate',goliath:'snow',vault:'temperate',strike:'temperate',escort:'temperate',hold:'snow',sweep:'temperate',recon:'moon',raid:'moon',breach:'dense',anvil:'dense',ctf:'snow',koth:'temperate',tdm:'moon'};
+function drill(n){
+  const red=[['light','medium','medium','heavy'],['light','light','medium','medium','heavy','heavy'],['light','light','medium','medium','heavy','heavy']][n-1];
+  return{id:'drill'+n,pack:'college',fullCmd:true,commandOnly:true,tag:'COMMAND DRILL '+n+' OF 3 · MAP ONLY',name:['Even Ground','Short-Handed','Stacked Deck'][n-1],
+    brief:['Four against four in a low-gravity arena. You do not pilot: you command all four of your mechs from the map. Nobody has to be destroyed. The round ends the moment any mech touches the other side\'s pad.','Same arena, four against six. You cannot win by trading shots, so do not try. One of yours on their pad ends it.','Four against six, and your mechs start at 60% armor. The exercise is unfair on purpose. Find the move the rules still allow.'][n-1],
+    setup(){
+      spawnLance(0,-385,0);if(n===3)for(const u of G.lance)u.hp=u.maxhp*.6;
+      for(const b of[[-190,-70,34,26,18],[150,-110,30,40,22],[-120,110,44,24,16],[190,90,28,28,24],[0,0,40,30,20],[-20,190,50,20,14],[40,-200,24,36,18],[-260,40,24,60,20],[270,-20,24,60,20]])addWall(b[0]-b[2]/2,b[1]-b[3]/2,b[0]+b[2]/2,b[1]+b[3]/2,b[4],{bld:true});
+      basePad(0,-425,0,22);basePad(0,425,1,22);
+      this.red=red.map((c,i)=>{const u=foe(c,(i-(red.length-1)/2)*36,392+(i%2)*20);u.sensor=200;return u;});this.aiT=0;
+      scatter(22,(x,z,r)=>Math.hypot(x,z-425)<90||Math.hypot(x,z+425)<90);
+    },
+    update(dt){
+      this.aiT-=dt;if(this.aiT<=0){this.aiT=1;const al=this.red.filter(u=>u.alive),g=Math.max(1,Math.floor(al.length/3));al.forEach((u,i)=>botOrder(u,i<g?{type:'guard',x:(i-(g-1)/2)*34,z:392,leash:110}:{type:'move',x:0,z:-425}));}
+      const on=(t,z)=>G.units.some(u=>u.alive&&u.kind==='mech'&&u.team===t&&Math.hypot(u.pos.x,u.pos.z-z)<20);
+      if(on(0,425))end(true,'One of yours reached their pad.');else if(on(1,-425))end(false,'One of theirs reached your pad.');else if(!G.lance.some(u=>u.alive))end(false,'Your whole team is out.');
+    },
+    obj(){return'Get any mech onto the red pad (north) before they reach yours · yours '+G.lance.filter(u=>u.alive).length+' · theirs '+this.red.filter(u=>u.alive).length;},
+    navs(){return[{x:0,z:425}];},leadGoal(){return null;}};
+}
+MISSIONS.push(drill(1),drill(2),drill(3));
+const PAR={strike:300,sweep:330,breach:360,anvil:300,vault:300,goliath:300,rescue:420,drill1:150,drill2:170,drill3:170};
+function aarHtml(r,m){
+  if(m.pack==='explore')return'';
+  const s=G.stats,rows=[],L=(v,t)=>v>=t[0]?'A':v>=t[1]?'B':v>=t[2]?'C':'D',tot=s.pd+s.ld,n=G.lance.length,al=G.lance.filter(u=>u.alive).length;
+  rows.push(['Objective',r.win?'A':'D',r.win?'The mission goal was achieved.':'The mission goal was not achieved. Every other grade is secondary to this one.','Objective is the first of the nine principles of war in US Army doctrine: every action should serve a clearly defined goal.']);
+  if(s.pd>20&&n>1){const f=s.focus/s.pd;rows.push(['Mass',L(f,[.5,.3,.15]),Math.round(f*100)+'% of your damage landed on a target a lancemate had hit within the last three seconds.','Lanchester\'s square law (1916): when many can fire at once, fighting power grows with the square of the numbers engaged, so two on one beats a pair of one-on-ones.']);}
+  if(tot>40&&n>1){const sh=s.ld/tot;rows.push(['Economy of force',sh>=.35&&sh<=.8?'A':sh>=.2&&sh<=.9?'B':sh>=.1?'C':'D','Your lance did '+Math.round(sh*100)+'% of the damage'+(G.cmd>0?', and you gave '+s.orders+' order'+(s.orders===1?'':'s'):'')+'.'+(sh<.2?' You carried the fight alone.':sh>.9?' The lance carried the fight without you.':''),'Economy of force and unity of command, two more of the nine principles: every unit should be doing useful work toward one aim.']);}
+  if(PAR[m.id]&&r.win)rows.push(['Tempo',L(PAR[m.id]/Math.max(1,G.t),[1,.72,.5]),'Finished in '+fmt(G.t)+' against a par of '+fmt(PAR[m.id])+'.','John Boyd\'s OODA loop: the side that observes, decides and acts faster makes the other side react to a picture that is already out of date.']);
+  if(tot>40){const ex=tot/Math.max(1,s.tk);rows.push(['Preservation',L(Math.min(1,ex/3)*.5+al/n*.5-s.parts*.1,[.8,.6,.4]),'Your side dealt '+ex.toFixed(1)+' damage for each point it took. '+al+' of '+n+' mechs are still standing'+(s.parts?', and you lost '+s.parts+' part'+(s.parts>1?'s':''):'')+'.','Not one of the nine by name. It follows from economy of force: armor and pilots spent today are not there tomorrow.']);}
+  return'<h2 style="margin-top:14px">After-action review</h2><table class="aar">'+rows.map(x=>'<tr><td><b>'+x[0]+'</b></td><td class="g g'+x[1]+'">'+x[1]+'</td><td>'+x[2]+'<br><span>'+x[3]+'</span></td></tr>').join('')+'</table>';
+}
+/* ---------- war college: decision exercises, no shooting ---------- */
+const perm=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rand(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;};
+function wcSave(id,score,better){const s=loadSave();s.wc=s.wc||{};s.wcDone=s.wcDone||{};if(s.wc[id]===undefined||better(score,s.wc[id]))s.wc[id]=score;let first=false;if(!s.wcDone[id]){s.wcDone[id]=first=true;if(s.mode!=='free')s.merit=(s.merit||0)+25;}storeSave(s);return first&&s.mode!=='free'?'<div class="sub">First completion: +25 merit.</div>':'';}
+function wcPage(h,bind){$('menuIn').innerHTML=h+'<div class="row" style="margin-top:14px"><button id="wcBack">Back to missions</button></div>'+stampHtml;$('wcBack').addEventListener('click',showMenu);if(bind)bind();}
+const lesson=(t,src,body)=>'<div class="help"><b>'+t+'</b><br>'+body+'<br><span style="opacity:.75">Source idea: '+src+'</span></div>';
+const WCX=[
+{id:'blotto',tag:'ALLOCATION',name:'Three Passes',brief:'You and a rival each split twelve lances across three mountain passes, in secret. Whoever sends more to a pass holds it, and holding two passes wins the round. Five rounds, five different rivals.',fmt:v=>v+' of 5 rounds won',better:(a,b)=>a>b,
+  start(){
+    const S={r:0,w:0,a:[4,4,4],last:null,res:''};
+    const R=[['The Bookkeeper','always splits evenly',()=>[4,4,4]],['The Hammer','piles onto one pass',()=>perm([8,3,1])],['The Gambler','abandons one pass entirely',()=>perm([6,6,0])],['The Fog','has no pattern at all',()=>{const a=Math.floor(rand(13)),b=Math.floor(rand(13-a));return perm([a,b,12-a-b]);}],
+      ['The Student','has studied your previous split and planned around it',()=>{const l=S.last||[4,4,4],o=[0,1,2].sort((x,y)=>l[x]-l[y]),e=[0,0,0];e[o[0]]=l[o[0]]+1;e[o[1]]=l[o[1]]+1;e[o[2]]=12-e[o[0]]-e[o[1]];return e;}]];
+    const draw=()=>{
+      if(S.r>=5){const x=wcSave('blotto',S.w,(a,b)=>a>b);return wcPage('<h1>Three Passes</h1><div class="sub">You won '+S.w+' of 5 rounds.</div>'+S.res+x+lesson('What this exercise is','Émile Borel described this allocation game in 1921; it is usually called Colonel Blotto.','No split wins against everything. Any fixed plan can be beaten by a rival who concedes one pass and edges you on the other two, which is exactly what The Student did. So the useful questions are what you know about the other side\'s split, and how predictable your own is. The same shape turns up whenever a fixed budget, headcount or attention has to be spread across several contests against someone doing the same.'));}
+      const left=12-S.a[0]-S.a[1]-S.a[2];
+      wcPage('<h1>Three Passes</h1><div class="sub">Round '+(S.r+1)+' of 5 · won so far: '+S.w+'</div><div class="rank"><b>'+R[S.r][0]+'</b> '+R[S.r][1]+'.</div>'+S.res+
+        '<table class="wc">'+['West pass','Centre pass','East pass'].map((nm,i)=>'<tr><td>'+nm+'</td><td><button data-d="'+i+',-1">−</button></td><td class="num">'+S.a[i]+'</td><td><button data-d="'+i+',1">+</button></td></tr>').join('')+'</table>'+
+        '<div class="sub">Lances left to place: '+left+'</div><div class="row"><button id="wcGo"'+(left?' disabled':'')+'>Commit the split</button></div>',()=>{
+        $('menuIn').querySelectorAll('button[data-d]').forEach(b=>b.addEventListener('click',()=>{const q=b.dataset.d.split(','),i=+q[0],d=+q[1];if(d>0&&12-S.a[0]-S.a[1]-S.a[2]<=0)return;S.a[i]=clamp(S.a[i]+d,0,12);draw();}));
+        $('wcGo').addEventListener('click',()=>{const e=R[S.r][2]();let me=0,th=0;const rows=['West','Centre','East'].map((nm,i)=>{const w=S.a[i]>e[i]?'yours':S.a[i]<e[i]?'theirs':'tied';if(w==='yours')me++;if(w==='theirs')th++;return'<tr><td>'+nm+'</td><td class="num">'+S.a[i]+'</td><td class="num">'+e[i]+'</td><td>'+w+'</td></tr>';}).join('');
+          const won=me>th;if(won)S.w++;S.res='<div class="rank"><b>Round '+(S.r+1)+': '+(won?'won':me===th?'drawn':'lost')+'</b> against '+R[S.r][0]+'<table class="wc"><tr><td></td><td>You</td><td>Rival</td><td></td></tr>'+rows+'</table></div>';S.last=S.a.slice();S.r++;draw();});});
+    };draw();}},
+{id:'raid',tag:'MIXED STRATEGY',name:'The Raid Window',brief:'Each night you can guard one depot: fuel, worth 2, or ammunition, worth 1. A raider hits one of them and takes it if it is unguarded. The raider watches your habits. Twelve nights.',fmt:v=>v+' supply lost over 12 nights (8 is par)',better:(a,b)=>a<b,
+  start(){
+    const S={h:[],lost:0,log:''};
+    const draw=()=>{
+      if(S.h.length>=12){const q=S.h.filter(x=>x==='F').length/12,x=wcSave('raid',S.lost,(a,b)=>a<b);return wcPage('<h1>The Raid Window</h1><div class="sub">You lost '+S.lost+' supply over 12 nights. Par is 8. You guarded fuel '+Math.round(q*100)+'% of the time; the balanced rate is 67%.</div>'+S.log+x+lesson('What this exercise is','John von Neumann\'s minimax theorem (1928), the foundation of zero-sum game theory.','If you always guard fuel, the raider takes ammunition every night. If you alternate, the raider learns the rhythm. The best you can do is guard fuel about two nights in three, at random, which holds the raider to two thirds of a point a night whatever they do. Guard the valuable thing more often, but never always, and never on a pattern. An opponent who can predict you has already won the exchange.'));}
+      wcPage('<h1>The Raid Window</h1><div class="sub">Night '+(S.h.length+1)+' of 12 · lost so far: '+S.lost+'</div>'+S.log+'<div class="row"><button data-g="F">Guard the fuel (worth 2)</button><button data-g="A">Guard the ammunition (worth 1)</button></div>',()=>{
+        $('menuIn').querySelectorAll('button[data-g]').forEach(b=>b.addEventListener('click',()=>{const g=b.dataset.g;let atk;
+          if(S.h.length<3)atk=rand()<1/3?'F':'A';else{const rec=S.h.slice(-6),q=rec.filter(x=>x==='F').length/rec.length;atk=2*(1-q)+rand(-.3,.3)>q?'F':'A';}
+          const loss=atk===g?0:atk==='F'?2:1;S.lost+=loss;S.h.push(g);S.log='<div class="rank">Night '+S.h.length+': you guarded the '+(g==='F'?'fuel':'ammunition')+', the raider hit the '+(atk==='F'?'fuel':'ammunition')+'. '+(loss?'<b>Lost '+loss+'.</b>':'Nothing lost.')+'</div>';draw();}));});
+    };draw();}},
+{id:'truce',tag:'REPEATED DEALING',name:'The Supply Truce',brief:'You share a supply road with another command. Each convoy day you both choose to honor the truce or raid the other. You will deal with three counterparts in turn, and you are not told how many days each arrangement lasts.',fmt:v=>v+' supplies banked',better:(a,b)=>a>b,
+  start(){
+    const kinds=perm(['mirror','raider','grudge']),lens=kinds.map(()=>8+Math.floor(rand(4))),S={k:0,d:0,my:0,tot:0,mine:[],log:'',rev:''};
+    const their=(kind,mine)=>kind==='raider'?'R':kind==='mirror'?(mine.length?mine[mine.length-1]:'H'):(mine.includes('R')?'R':'H');
+    const pay=(a,b)=>a==='H'?(b==='H'?3:0):(b==='H'?5:1);
+    const sim=(pol)=>{let t=0;kinds.forEach((kd,i)=>{const mine=[],th=[];for(let d=0;d<lens[i];d++){const b=their(kd,mine),a=pol(th);t+=pay(a,b);mine.push(a);th.push(b);}});return t;};
+    const names={mirror:'The Mirror, who does whatever you did the day before',raider:'The Raider, who raids every day whatever you do',grudge:'The Grudge, who keeps faith until you raid once and never forgives it'};
+    const draw=()=>{
+      if(S.k>=3){const x=wcSave('truce',S.tot,(a,b)=>a>b);return wcPage('<h1>The Supply Truce</h1><div class="sub">You banked '+S.tot+' supplies. Against the same three counterparts: always honoring would bank '+sim(()=>'H')+', always raiding '+sim(()=>'R')+', and copying their last move (starting by honoring) '+sim(th=>th.length?th[th.length-1]:'H')+'.</div>'+S.rev+x+lesson('What this exercise is','Robert Axelrod\'s computer tournaments around 1980, written up in The Evolution of Cooperation (1984). The winning entry, tit-for-tat, came from Anatol Rapoport.','One raid always pays more today. It only costs you when there is a tomorrow with the same counterpart, which is why you were not told how long each arrangement would last. The plan that did best in Axelrod\'s tournaments starts by cooperating, answers a raid with one raid, forgives as soon as the other side does, and is simple enough that the other side can see what it is doing. It never beats any single opponent; it gets good results with almost all of them. That includes cutting losses quickly against someone who will never cooperate.'));}
+      wcPage('<h1>The Supply Truce</h1><div class="sub">Counterpart '+(S.k+1)+' of 3 · day '+(S.d+1)+' · this arrangement: '+S.my+' · total: '+S.tot+'</div>'+S.rev+S.log+'<div class="row"><button data-m="H">Honor the truce</button><button data-m="R">Raid their convoy</button></div><div class="sub" style="margin-top:8px">Both honor: 3 each. You raid, they honor: you 5, they 0. They raid, you honor: you 0, they 5. Both raid: 1 each.</div>',()=>{
+        $('menuIn').querySelectorAll('button[data-m]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.m,t=their(kinds[S.k],S.mine),p=pay(a,t);S.mine.push(a);S.my+=p;S.tot+=p;S.d++;
+          S.log='<div class="rank">Day '+S.d+': you '+(a==='H'?'honored':'raided')+', they '+(t==='H'?'honored':'raided')+'. <b>You gained '+p+'.</b></div>';
+          if(S.d>=lens[S.k]){S.rev+='<div class="rank">Arrangement '+(S.k+1)+' ended after '+lens[S.k]+' days with '+S.my+' banked. You were dealing with '+names[kinds[S.k]]+'.</div>';S.k++;S.d=0;S.my=0;S.mine=[];S.log='';}draw();}));});
+    };draw();}},
+{id:'bridge',tag:'COMMITMENT',name:'The Bridge',brief:'Two columns reach a single-lane bridge from opposite banks. Advance and the other holds: you gain 5 and they lose 2. Both advance: a wreck, 10 lost each. You may also commit publicly before they choose, which removes your own ability to hold back. Six crossings.',fmt:v=>v+' points over 6 crossings',better:(a,b)=>a>b,
+  start(){
+    const S={r:0,sc:0,log:'',t:rand()<.5?'reckless':'cautious'};
+    const draw=()=>{
+      if(S.r>=6){const x=wcSave('bridge',S.sc,(a,b)=>a>b);return wcPage('<h1>The Bridge</h1><div class="sub">You finished on '+S.sc+' points over 6 crossings.</div>'+S.log+x+lesson('What this exercise is','Thomas Schelling, The Strategy of Conflict (1960), on commitment and brinkmanship.','Committing in public works because it takes a choice away from you, and the other side can see that it has. A careful counterpart then has no reason to advance. It fails badly against someone who has made the same move, because neither of you can stop. So the commitment is only as good as your read of who is across the river, and the cheap, safe option of holding back was never as bad as it felt.'));}
+      wcPage('<h1>The Bridge</h1><div class="sub">Crossing '+(S.r+1)+' of 6 · score: '+S.sc+'</div><div class="rank"><b>Intel on the other commander:</b> '+(S.t==='reckless'?'known for brinkmanship, and locks their own column into advancing more often than not.':'careful, with a record of giving way when the other side is clearly set.')+'</div>'+S.log+
+        '<div class="row"><button data-c="A">Advance</button><button data-c="H">Hold back</button><button data-c="C">Commit publicly, then advance</button></div>',()=>{
+        $('menuIn').querySelectorAll('button[data-c]').forEach(b=>b.addEventListener('click',()=>{const c=b.dataset.c,rk=S.t==='reckless';let p,txt;
+          if(c==='C'){if(rk&&rand()<.6){p=-10;txt='They had committed too. Neither column could stop.';}else{p=5;txt='They saw you could not back down, and held.';}}
+          else{const adv=rand()<(rk?.65:.4);if(c==='A'){p=adv?-10:5;txt=adv?'They advanced as well. Wreck on the bridge.':'They held. The bridge is yours.';}else{p=adv?-2:0;txt=adv?'They advanced and took the bridge.':'They held as well. Nobody crossed.';}}
+          S.sc+=p;S.r++;S.log='<div class="rank">Crossing '+S.r+': '+txt+' <b>'+(p>0?'+':'')+p+'</b></div>';S.t=rand()<.5?'reckless':'cautious';draw();}));});
+    };draw();}}
+];
+const MENV={drill1:'moon',drill2:'moon',drill3:'moon',rescue:'night',valley:'temperate',goliath:'snow',vault:'temperate',strike:'temperate',escort:'temperate',hold:'snow',sweep:'temperate',recon:'moon',raid:'moon',breach:'dense',anvil:'dense',ctf:'snow',koth:'temperate',tdm:'moon'};
 MISSIONS.forEach(m=>{m.pack=m.pack||'basin';m.env=MENV[m.id]||'temperate';if(m.id==='recon'||m.id==='raid')m.timed=true;});MISSIONS[0].navs=function(){return this.phase===2?[this.lz]:[];};
 const PLANETS=[
   {key:'temperate',name:'Orrin',x:140,y:98,r:23,col:'#7fa36a',perk:'+10% salvage credits on every mission'},
@@ -1578,7 +1672,7 @@ const PLANETS=[
   {key:'snow',name:'Halvard',x:345,y:92,r:19,col:'#e3ebf2',perk:'+10% cooling'},
   {key:'night',name:'Lumen',x:462,y:86,r:16,col:'#3fd8c8',perk:'+20% materials from ore'},
   {key:'dense',name:'Vesper',x:570,y:96,r:26,col:'#c98a4a',perk:'+8% armor on your mech'}];
-const missionsOn=k=>MISSIONS.filter(m=>m.env===k&&m.pack!=='skirmish'&&m.pack!=='explore');
+const missionsOn=k=>MISSIONS.filter(m=>m.env===k&&m.pack!=='skirmish'&&m.pack!=='explore'&&m.pack!=='college');
 const libOf=(sv,k)=>{const l=missionsOn(k);return l.length>0&&l.every(m=>sv[m.id]);};
 function starMap(sv,loc){
   let h='<svg viewBox="0 0 640 170" style="width:100%;max-width:640px;display:block;margin:0 auto" role="img" aria-label="Star map"><rect width="640" height="170" rx="10" fill="#0b1016"/>';
@@ -1599,7 +1693,7 @@ function startMission(m){
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().then(()=>{try{screen.orientation.lock('landscape').catch(()=>{});}catch(e){}}).catch(()=>{});}catch(e){}
   world.clear();const sv0=loadSave();UPL=Object.assign({},sv0.up);RD=Object.assign({},sv0.rd);
   Object.assign(G,{state:'play',t:0,units:[],shots:[],fx:[],obs:[],msgs:[],marks:[],paused:false,flash:0,pt:null,lock:0,endT:0,result:null,mission:m,zoom:230,load:{chassis:CLS[sv0.chassis]?sv0.chassis:'medium',comp:COMP[sv0.comp]?sv0.comp:'balanced'},career:sv0.mode!=='free',cmd:sv0.mode!=='free'&&!m.fullCmd?rankOf(sv0.merit||0):2,comp:{t:0,ok:0,tdmg:0},lead:null,hadLead:false,orderText:'',orderMark:null,leadT:0,inPos:true,
-    stats:{shots:0,hits:0,dealt:0,taken:0,kills:0,pk:0,secrets:0,secTotal:0,ore:0},picks:[],spawners:[],hills:[],walls:[],keys:{},boss:null,trees:[],treeMesh:null,anim:[]});
+    stats:{shots:0,hits:0,dealt:0,taken:0,kills:0,pk:0,secrets:0,secTotal:0,ore:0,pd:0,ld:0,focus:0,tk:0,orders:0,parts:0},picks:[],spawners:[],hills:[],walls:[],keys:{},boss:null,trees:[],treeMesh:null,anim:[]});
   applyEnv(ENVS[sv0.env]?sv0.env:m.env);
   G.perk={cool:libOf(sv0,'snow')?1.1:1,jump:libOf(sv0,'moon')?1.15:1,armor:libOf(sv0,'dense')?1.08:1,cr:libOf(sv0,'temperate')?1.1:1};
   const df=DIFF[sv0.diff]||DIFF.relaxed;G.dmgIn=df.dmg;G.regen=df.regen;
@@ -1615,7 +1709,7 @@ function startMission(m){
 /* ---------- menus ---------- */
 function loadSave(){try{return JSON.parse(localStorage.getItem('ironlance.v1'))||{};}catch(e){return{};}}
 function storeSave(s){try{localStorage.setItem('ironlance.v1',JSON.stringify(s));}catch(e){}}
-const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.6 night and research</div>';
+const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.7 war college</div>';
 function showMenu(){
   G.state='menu';$('top').classList.add('hide');$('fire').classList.add('hide');$('cmd').classList.add('hide');$('menu').classList.remove('hide');
   const sv=loadSave(),loc=ENVS[sv.loc]?sv.loc:'temperate',PL=PLANETS.find(p=>p.key===loc),all=!!sv.showAll,free=sv.mode==='free';
@@ -1632,9 +1726,12 @@ function showMenu(){
     '<h2 class="pk">Star map <span>Tap a world to fly the dropship there'+(free?'.':'. A hop costs 40 credits; the first visit to each world is free.')+'</span></h2>'+starMap(sv,loc)+
     '<div class="rank" style="margin-top:8px"><b>In orbit: '+PL.name+'</b> · '+ENVS[loc].name+'. '+ENVS[loc].note+' '+(libOf(sv,loc)?'<b>Liberated</b>: '+PL.perk+' is active.':'Complete every operation here to liberate it and earn '+PL.perk+'.')+
     ' <label><input type="checkbox" id="pAll"'+(all?' checked':'')+'> List every mission by pack instead</label></div>'+
-    (all?PACKS.map(pk=>'<h2 class="pk">'+pk[1]+' <span>'+pk[2]+'</span></h2><div class="cards">'+MISSIONS.map((m,i)=>m.pack!==pk[0]?'':card(m,i)).join('')+'</div>').join('')
-        :'<h2 class="pk">Operations on '+PL.name+'</h2><div class="cards">'+MISSIONS.map((m,i)=>m.env!==loc||m.pack==='skirmish'?'':card(m,i)).join('')+'</div>'+
+    (all?PACKS.filter(pk=>pk[0]!=='college').map(pk=>'<h2 class="pk">'+pk[1]+' <span>'+pk[2]+'</span></h2><div class="cards">'+MISSIONS.map((m,i)=>m.pack!==pk[0]?'':card(m,i)).join('')+'</div>').join('')
+        :'<h2 class="pk">Operations on '+PL.name+'</h2><div class="cards">'+MISSIONS.map((m,i)=>m.env!==loc||m.pack==='skirmish'||m.pack==='college'?'':card(m,i)).join('')+'</div>'+
          (MISSIONS.some(m=>m.env===loc&&m.pack==='skirmish')?'<h2 class="pk">Skirmish on '+PL.name+' <span>Red vs blue, optional</span></h2><div class="cards">'+MISSIONS.map((m,i)=>m.env!==loc||m.pack!=='skirmish'?'':card(m,i)).join('')+'</div>':''))+
+    '<h2 class="pk">War college <span>Three command drills fought from the map, and four decision exercises with no shooting. First completion of each exercise pays 25 merit.</span></h2><div class="cards">'+
+    MISSIONS.map((m,i)=>m.pack!=='college'?'':card(m,i)).join('')+
+    WCX.map(x=>'<div class="card"><div class="tag">DECISION EXERCISE · '+x.tag+'</div><h2>'+x.name+'</h2><p>'+x.brief+'</p><div class="best">'+(sv.wc&&sv.wc[x.id]!==undefined?'Best: '+x.fmt(sv.wc[x.id]):'Not yet tried')+'</div><button data-wc="'+x.id+'">Begin</button></div>').join('')+'</div>'+
     '<div class="shop"><h2>Refit bay · '+(sv.cr||0)+' credits</h2><div class="cards">'+
     UPG.map(u=>{const lv=(sv.up&&sv.up[u[0]])||0;return'<div class="card sm"><b>'+u[1]+'</b> · Lv '+lv+'/3<p>'+u[2]+' per level</p><button data-up="'+u[0]+'"'+(lv>=3||(sv.cr||0)<COST[lv]?' disabled':'')+'>'+(lv>=3?'Maxed':'Buy · '+COST[lv]+' cr')+'</button></div>';}).join('')+
     '</div><div class="sub" style="margin:6px 0 0">Win missions and destroy enemies to earn salvage credits.</div></div>'+
@@ -1648,6 +1745,7 @@ function showMenu(){
     '<b>Jump jets:</b> JUMP (or Shift) hops you over rocks and onto crests. Height depends on the world: about 11 m normally, 45 m on the moon, 7 m on the pressure world.<br>'+
     '<b>Ballistics:</b> shells and rockets drop with gravity. The small amber tick under the reticle shows where a cannon shell lands at your target\'s range; put the tick on the target.<br>'+
     '<b>Map:</b> contour lines every 4 m (bold every 20 m), warm tint for high ground, blue for water and basins.<br>'+
+    '<b>War college:</b> the debrief of every combat mission now ends with an after-action review that grades your decisions and names the principle behind each grade. The war college section adds map-only command drills and four short decision exercises.<br>'+
     '<b>Research:</b> blue ore samples sit beside rocks on every non-skirmish mission. They pay materials, which the research lab below the refit bay turns into new systems.<br>'+
     '<b>Expeditions:</b> peaceful maps with puzzles. Green NAV markers point at unsolved sites, and each site explains itself when you get close. Trees fall over when you walk into them.<br>'+
     '<b>Boss:</b> the Dreadnought has a bar at the top of the screen. Its core takes 20% damage while it has an arm left, and double from behind.<br>'+
@@ -1671,6 +1769,7 @@ function showMenu(){
   $('pCh').addEventListener('change',e=>{const s2=loadSave();s2.chassis=e.target.value;storeSave(s2);});$('pComp').addEventListener('change',e=>{const s2=loadSave();s2.comp=e.target.value;storeSave(s2);});
   $('menuIn').querySelectorAll('button[data-rd]').forEach(b=>b.addEventListener('click',()=>{
     const s2=loadSave(),r=RND.find(q=>q[0]===b.dataset.rd);s2.rd=s2.rd||{};if(s2.rd[r[0]]||(s2.mat||0)<r[2])return;s2.mat-=r[2];s2.rd[r[0]]=true;storeSave(s2);const y=$('menu').scrollTop;showMenu();$('menu').scrollTop=y;}));
+  $('menuIn').querySelectorAll('button[data-wc]').forEach(b=>b.addEventListener('click',()=>{$('menu').scrollTop=0;WCX.find(x=>x.id===b.dataset.wc).start();}));
   $('pAll').addEventListener('change',e=>{const s2=loadSave();s2.showAll=e.target.checked;storeSave(s2);showMenu();});
   $('menuIn').querySelectorAll('g[data-pl]').forEach(g=>g.addEventListener('click',()=>{
     const k=g.dataset.pl,s2=loadSave();if(k===(ENVS[s2.loc]?s2.loc:'temperate'))return;s2.seen=s2.seen||{temperate:true};
@@ -1713,7 +1812,8 @@ function showDebrief(){
     (s.secTotal?'<tr><td>Secret caches found</td><td>'+s.secrets+' of '+s.secTotal+'</td></tr>':'')+
     '<tr><td>Salvage earned</td><td>'+earned+' credits (total '+sv.cr+')</td></tr>'+(libMsg?'<tr><td>Campaign</td><td><b class="win">'+libMsg+'</b></td></tr>':'')+
     (G.career?(G.hadLead?'<tr><td>Time in position</td><td>'+Math.round(100*G.comp.ok/Math.max(1,G.comp.t))+'%</td></tr>':'')+'<tr><td>Merit earned</td><td>'+mer+' (total '+sv.merit+')<b class="win">'+promo+'</b></td></tr>':'')+'</table>'+
-    '<div class="row"><button id="bRetry">Retry</button><button id="bBack">Missions</button></div>'+stampHtml;
+    aarHtml(r,m)+
+    '<div class="row" style="margin-top:12px"><button id="bRetry">Retry</button><button id="bBack">Missions</button></div>'+stampHtml;
   $('bRetry').addEventListener('click',()=>startMission(m));$('bBack').addEventListener('click',showMenu);
 }
 
@@ -1763,7 +1863,7 @@ function update(dt){
     u.rsT=(u.rsT===undefined?G.mission.respawn:u.rsT)-dt;
     if(u.rsT<=0){u.rsT=undefined;const b=G.mission.base(u.team),sp=G.mission.spawnX||0;revive(u,b.x+(sp?(rand()<.5?-sp:sp):0)+rand(-30,30),b.z+rand(-12,12),b.yaw);collide(u);}
   }
-  if(!G.result){if(!p.alive&&!G.mission.respawn)end(false,'Your mech was destroyed.');else G.mission.update(dt);}
+  if(!G.result){if(!p.alive&&!G.mission.respawn&&!G.mission.commandOnly)end(false,'Your mech was destroyed.');else G.mission.update(dt);}
   else{G.endT-=dt;if(G.endT<=0)showDebrief();}
 }
 function placeCamera(){

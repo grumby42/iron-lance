@@ -11,6 +11,7 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 - **Location damage:** arms and legs have their own armor; lose an arm and its weapon goes, lose the legs and the mech crawls.
 - **Walls and keys:** walls and buildings block movement, shots and sight; coloured gates open with matching keycards.
 - **Expeditions:** a peaceful puzzle map with forests, a waterfall and a hidden cavern; no enemies and no clock.
+- **War college:** an after-action review on every combat debrief, three map-only command drills, and four decision exercises drawn from game theory.
 - **Research:** collect ore samples for materials and spend them in the research lab on new systems.
 - **Night world:** Lumen, under three moons, with glowing forests and a search-and-rescue mission.
 - **Star map:** fly the dropship between five worlds; completing every operation on a world liberates it and unlocks a permanent perk.
@@ -25,4 +26,4 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 
 Uses [three.js](https://threejs.org) r160 (MIT), inlined in `index.html`.
 
-Current build: `MECH-20261215-1848Z`
+Current build: `MECH-20261216-1048Z`
