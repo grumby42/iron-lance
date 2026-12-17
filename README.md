@@ -14,6 +14,7 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 - **Space flight:** fly the transit between worlds yourself, threading rings through an asteroid belt, with touch, keyboard or tilt.
 - **Level versions:** fourteen levels have a version B set later in the war, with a different time of day or season, heavier opposition, sometimes a hunter pair, and 35% more pay. It unlocks when the standard version is completed.
 - **Dogfights:** fly a combat patrol with a wingman against three waves of raiders, using guns, lock-on missiles and recharging shields. A cleared sky weakens the opening enemy force in your next ground mission on that world.
+- **Carrier run:** fly into a raider carrier through its hangar, thread corridors and half-closed blast doors, shoot out the reactor couplings and get out the far side before the doors close.
 - **Racing:** the Lantern Run, a two-lap ring circuit against four rival pilots, with a boost charge refilled by clean rings and slipstreaming.
 - **War college:** an after-action review on every combat debrief, three map-only command drills, and four decision exercises drawn from game theory.
 - **Research:** collect ore samples for materials and spend them in the research lab on new systems.
@@ -30,4 +31,4 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 
 Uses [three.js](https://threejs.org) r160 (MIT), inlined in `index.html`.
 
-Current build: `MECH-20261216-2335Z`
+Current build: `MECH-20261217-1016Z`
