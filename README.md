@@ -12,6 +12,7 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 - **Walls and keys:** walls and buildings block movement, shots and sight; coloured gates open with matching keycards.
 - **Expeditions:** a peaceful puzzle map with forests, a waterfall and a hidden cavern; no enemies and no clock.
 - **Space flight:** fly the transit between worlds yourself, threading rings through an asteroid belt, with touch, keyboard or tilt.
+- **Moonwater:** a peaceful night level on Lumen with no enemies and no clock: a moonlit lake, waterfalls, fireflies, flora that lights up as you pass, and nine quiet things to find.
 - **Level versions:** fourteen levels have a version B set later in the war, with a different time of day or season, heavier opposition, sometimes a hunter pair, and 35% more pay. It unlocks when the standard version is completed.
 - **Dogfights:** fly a combat patrol with a wingman against three waves of raiders, using guns, lock-on missiles and recharging shields. A cleared sky weakens the opening enemy force in your next ground mission on that world.
 - **Carrier run:** fly into a raider carrier through its hangar, thread corridors and half-closed blast doors, shoot out the reactor couplings and get out the far side before the doors close.
@@ -31,4 +32,4 @@ A 3D mech squad-command game that runs in a phone or desktop browser. Single sel
 
 Uses [three.js](https://threejs.org) r160 (MIT), inlined in `index.html`.
 
-Current build: `MECH-20261217-1016Z`
+Current build: `MECH-20261218-2302Z`

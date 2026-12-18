@@ -91,7 +91,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script>
 <script>
 'use strict';
-const BUILD='MECH-20261217-1016Z', BUILT='2026-12-17 10:16:22';
+const BUILD='MECH-20261218-2302Z', BUILT='2026-12-18 23:02:07';
 const T=THREE, $=id=>document.getElementById(id);
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -298,7 +298,7 @@ function applyEnv(key){
   sky.material.uniforms.top.value.set(E.top);sky.material.uniforms.hor.value.set(E.hor);scene.background.set(E.hor);scene.fog.color.set(E.hor);scene.fog.near=E.fog[0];scene.fog.far=E.fog[1];
   sun.color.set(E.sun[0]);sun.intensity=E.sun[1];hemi.color.set(E.hemi[0]);hemi.groundColor.set(E.hemi[1]);hemi.intensity=E.hemi[2];
   MTN.forEach((m,i)=>m.color.set(E.mtn[i]));ROCKM.forEach((m,i)=>m.color.set(E.rock[i]));
-  WATER.visible=!!E.water;if(E.water)WATER.material.color.set(E.water);
+  WATER.visible=!!E.water;if(E.water)WATER.material.color.set(E.water);WATER.material.emissive.setHex(0);MOONS.children[0].scale.setScalar(95);MOONS.children[0].position.set(300,620,1050);G.glow=null;
   PLANET.visible=key==='moon';STARS.visible=key==='moon'||key==='night';MOONS.visible=key==='night';SNOW.visible=key==='snow';
   const gl=E.glow||[1,.86,.62];sky.material.uniforms.glow.value.setRGB(gl[0],gl[1],gl[2]);LAMP.intensity=key==='night'?900:0;
 }
@@ -561,10 +561,10 @@ const TREEM=new T.MeshStandardMaterial({vertexColors:true,roughness:1,flatShadin
 const TREEGLOW=(function(){const g=TREEGEO.clone(),c=g.attributes.color,p=g.attributes.position;for(let i=0;i<c.count;i++){const y=p.getY(i);if(y<5.1)c.setXYZ(i,.01,.02,.03);else if(y<10.5)c.setXYZ(i,.0,.12,.14);else if(y<13.2)c.setXYZ(i,.01,.26,.25);else c.setXYZ(i,.3,.1,.55);}return g;})();
 const TREEMG=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
 function plantGlow(avoid){
-  const n=380,m=new T.InstancedMesh(SPH,new T.MeshBasicMaterial({color:0xffffff}),n),col=new T.Color(),pal=[0x38e6d2,0xc46bff,0x9dff6a,0x4aa8ff];let k=0;
+  const n=380,m=new T.InstancedMesh(SPH,new T.MeshBasicMaterial({color:0xffffff}),n),col=new T.Color(),pal=[0x38e6d2,0xc46bff,0x9dff6a,0x4aa8ff],gd=[];let k=0;
   for(let i=0;i<n*3&&k<n;i++){const x=rand(-470,470),z=rand(-470,470);if(avoid(x,z,1)||inWall(x,z,3))continue;const y=hgt(x,z),s=rand(.35,1);if(y<-1)continue;
-    _tm.compose(_tv.set(x,y+s*.7,z),_tq.identity(),_ts.set(s,s*1.3,s));m.setMatrixAt(k,_tm);m.setColorAt(k,col.set(pal[Math.floor(rand(4))]));k++;}
-  m.count=k;m.frustumCulled=false;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;world.add(m);
+    _tm.compose(_tv.set(x,y+s*.7,z),_tq.identity(),_ts.set(s,s*1.3,s));m.setMatrixAt(k,_tm);m.setColorAt(k,col.set(pal[Math.floor(rand(4))]));gd.push(x,y,z,s);k++;}
+  m.count=k;m.frustumCulled=false;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;world.add(m);G.glow={m,n:k,d:gd,lit:new Uint8Array(k)};
 }
 const _tm=new T.Matrix4(),_tq=new T.Quaternion(),_tq2=new T.Quaternion(),_tv=new T.Vector3(),_ts=new T.Vector3(),_tax=new T.Vector3();
 function treeMatrix(t){
@@ -572,9 +572,9 @@ function treeMatrix(t){
   if(t.fall>0){_tax.set(Math.cos(t.dir),0,-Math.sin(t.dir));_tq2.setFromAxisAngle(_tax,Math.min(1,t.fall)*1.45);_tq.premultiply(_tq2);}
   _tm.compose(_tv.set(t.x,t.y-.3,t.z),_tq,_ts.set(t.s,t.s,t.s));return _tm;
 }
-function plantTrees(avoid){
+function plantTrees(avoid,nc){
   G.trees=[];TREEM.color.set(G.envKey==='snow'?0xcfe0ea:0xffffff);
-  for(let c=0;c<15;c++){const cx=rand(-440,440),cz=rand(-440,440),n=Math.floor(rand(14,40)),sp=rand(28,60);
+  for(let c=0;c<(nc||15);c++){const cx=rand(-440,440),cz=rand(-440,440),n=Math.floor(rand(14,40)),sp=rand(28,60);
     for(let i=0;i<n;i++){const a=rand(6.283),d=Math.sqrt(rand())*sp,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d;
       if(Math.abs(x)>480||Math.abs(z)>480||avoid(x,z,3)||inWall(x,z,6)||G.obs.some(o=>Math.hypot(o.x-x,o.z-z)<o.r+3))continue;
       const y=hgt(x,z);if(y<-.5)continue;G.trees.push({x,z,y,s:rand(.8,1.5),rot:rand(6.283),fall:0,dir:0});}}
@@ -1531,7 +1531,7 @@ function waterfall(x,z,w,h){
   const c=document.createElement('canvas');c.width=64;c.height=128;const g=c.getContext('2d');g.fillStyle='#bfe2f2';g.fillRect(0,0,64,128);
   for(let i=0;i<70;i++){g.fillStyle='rgba('+(rand()<.5?'255,255,255':'120,180,215')+','+rand(.25,.7)+')';g.fillRect(rand(64),rand(128),rand(1,3),rand(14,50));}
   const tx=new T.CanvasTexture(c);tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.repeat.set(w/10,1.5);if(T.SRGBColorSpace)tx.colorSpace=T.SRGBColorSpace;
-  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tx,transparent:true,opacity:.82,side:T.DoubleSide,depthWrite:false}));m.position.set(x,h/2-1,z);world.add(m);
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tx,transparent:true,opacity:.82,side:T.DoubleSide,depthWrite:false}));m.position.set(x,h/2-1,z);world.add(m);G.falls=(G.falls||[]);G.falls.push(m);
   let mist=0;G.anim.push(dt=>{tx.offset.y+=dt*1.5;mist-=dt;if(mist<=0){mist=.22;smoke(x+rand(-w/2,w/2),hgt(x,z-4)+1,z-rand(2,7),2.6,0xe8f4fa);}});
 }
 MISSIONS.push(
@@ -1632,6 +1632,58 @@ function drill(n){
     obj(){return'Get any mech onto the red pad (north) before they reach yours · yours '+G.lance.filter(u=>u.alive).length+' · theirs '+this.red.filter(u=>u.alive).length;},
     navs(){return[{x:0,z:425}];},leadGoal(){return null;}};
 }
+MISSIONS.push({id:'moonwater',pack:'explore',fullCmd:true,tag:'OPEN WANDER · NO ENEMIES · NO CLOCK',name:'Moonwater',brief:'A lake under three moons, with nothing to fight and nothing to fail. The forest lights up where you walk and the water glows where you wade. Quiet things are waiting to be found: still pools, waterfalls, hilltop crystals, an overlook and a stone on the island. Find as many as you like, then walk back to the landing pad to leave.',
+  setup(){
+    spawnLance(0,-430,0);this.n=0;this.found={};this.away=false;this.hold=0;this.hint={};this.all=false;
+    const RK=ROCKM[1];addWall(-135,252,-85,292,24,{mat:RK});addWall(70,243,120,283,30,{mat:RK});
+    const pools=[[-335,-110],[345,-40],[-270,345]],lake=(x,z)=>Math.hypot(x,z-70)<215||Math.hypot(x+110,z-225)<85||Math.hypot(x-95,z-215)<85;
+    const av=(x,z,r)=>Math.hypot(x,z+430)<70||lake(x,z)||pools.some(q=>Math.hypot(x-q[0],z-q[1])<60+(r||0));
+    makeHills(av);const hs=G.hills.filter(h=>h.h>0).sort((a,b)=>b.h-a.h);
+    const B=(x,z,r,h)=>G.hills.push({x,z,r,r2:r*r,h});B(0,70,205,-6.5);B(-110,220,75,-6);B(95,212,75,-6);B(0,70,50,10);pools.forEach(q=>B(q[0],q[1],27,-5));
+    let n=26,tries=0;while(n>0&&tries++<3000){const x=rand(-460,460),z=rand(-460,460),r=rand(5,12);if(av(x,z,r)||G.obs.some(o=>Math.hypot(o.x-x,o.z-z)<o.r+r+16)||inWall(x,z,r+8))continue;rockAt(x,z,r);n--;}
+    plantTrees((x,z)=>Math.hypot(x,z+430)<40||pools.some(q=>Math.hypot(x-q[0],z-q[1])<30),28);
+    this.cr=hs.slice(1,3).map(h=>crystal(h.x,h.z));this.look=hs[0]?{x:hs[0].x,z:hs[0].z,k:'look'}:null;
+    const st=this.stone=pylon(0,70,0xbfe8ff,10);st.mesh.position.y=hgt(0,70);
+    G.falls=[];waterfall(-110,251.4,40,25);waterfall(95,242.4,40,31);G.falls.forEach(m=>{m.material.color.set(0x5f9bd6);m.material.opacity=.72;});[[-146,262,12],[-74,268,11],[-110,300,13],[58,254,12],[131,262,13],[95,292,12]].forEach(q=>rockAt(q[0],q[1],q[2]));this.falls=[{x:-110,z:238,k:'f0'},{x:95,z:229,k:'f1'}];
+    this.pools=pools.map((q,i)=>{const m=new T.Mesh(new T.CircleGeometry(15,32),new T.MeshBasicMaterial({color:0x7ff0e0,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));m.rotation.x=-Math.PI/2;m.position.set(q[0],WL+.07,q[1]);world.add(m);return{x:q[0],z:q[1],k:'p'+i,m,t:0};});
+    basePad(0,-430,0,10);this.total=3+2+this.cr.length+(this.look?1:0)+1;
+    // a brighter night: stronger moonlight, longer sight, a larger moon and faintly glowing water
+    sun.intensity=1.7;hemi.intensity=1.25;scene.fog.near=120;scene.fog.far=1000;MOONS.children[0].scale.setScalar(118);MOONS.children[0].position.set(255,527,892);WATER.material.emissive.setHex(0x0a3856);
+    // moonlight glitter on the water, always toward the big moon
+    const gc=document.createElement('canvas');gc.width=64;gc.height=256;const gx=gc.getContext('2d');for(let i=0;i<170;i++){const w=rand(5,30);gx.fillStyle='rgba(255,248,222,'+rand(.25,.95)+')';gx.fillRect(32-w/2+rand(-12,12),rand(256),w,rand(1,2.5));}
+    const gt=new T.CanvasTexture(gc);gt.wrapT=T.RepeatWrapping;gt.repeat.set(1,2);const gg=new T.PlaneGeometry(36,340);gg.rotateX(-Math.PI/2);
+    const gm=new T.Mesh(gg,new T.MeshBasicMaterial({map:gt,transparent:true,opacity:.62,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,fog:false})),ma=Math.atan2(300,1050);gm.rotation.y=ma;world.add(gm);
+    // fireflies that wrap around the player
+    const fn=240,fa=new Float32Array(fn*3),fo=[];for(let i=0;i<fn;i++)fo.push(rand(120),rand(1,13),rand(120),rand(6.28));
+    const fg=new T.BufferGeometry();fg.setAttribute('position',new T.BufferAttribute(fa,3));const fp=new T.Points(fg,new T.PointsMaterial({color:0xd9ff9a,size:3,sizeAttenuation:false,transparent:true,opacity:.9,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));fp.frustumCulled=false;world.add(fp);
+    // glowing rings where mechs wade
+    let rings=[];const RG=new T.RingGeometry(.82,1,30);RG.rotateX(-Math.PI/2);
+    G.anim.push(dt=>{const P=G.player.pos;gm.position.set(P.x+Math.sin(ma)*190,WL+.12,P.z+Math.cos(ma)*190);gt.offset.y=G.t*.035;
+      for(let i=0;i<fn;i++){const ph=fo[i*4+3],x=P.x+((fo[i*4]-P.x)%120+120)%120-60,z=P.z+((fo[i*4+2]-P.z)%120+120)%120-60;fa[i*3]=x+Math.sin(G.t*.5+ph)*2.5;fa[i*3+1]=Math.max(hgt(x,z),WL)+fo[i*4+1]+Math.sin(G.t*.8+ph*2)*1.2;fa[i*3+2]=z+Math.cos(G.t*.4+ph)*2.5;}fg.attributes.position.needsUpdate=true;
+      for(const u of G.units){if(u.team!==0||!u.alive||u.kind!=='mech'||!u.wade)continue;if(u._rx===undefined||Math.hypot(u.pos.x-u._rx,u.pos.z-u._rz)>4){u._rx=u.pos.x;u._rz=u.pos.z;const m=new T.Mesh(RG,new T.MeshBasicMaterial({color:0x6ff5e6,transparent:true,opacity:.8,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));m.position.set(u.pos.x,WL+.09,u.pos.z);world.add(m);rings.push({m,t:0});}}
+      for(const r of rings){r.t+=dt;const k=r.t/2.4;r.m.scale.setScalar(1.5+k*9);r.m.material.opacity=.8*(1-k);if(k>=1){world.remove(r.m);r.m.material.dispose();r.dead=true;}}rings=rings.filter(r=>!r.dead);});
+    say('Nothing here can hurt you, and there is no clock. Wander.',8);
+  },
+  find(k,msg){if(this.found[k])return;this.found[k]=true;this.n++;const f=[392,440,494,587,659,784,880,988,1175][Math.min(8,this.n-1)];if(AC)try{tone('sine',f,f,1.2,.12);tone('sine',f*1.5,f*1.5,1.4,.05,.12);}catch(e){}
+    G.stats.ore+=8;say(msg+' ('+this.n+' of '+this.total+' found, +8 materials)',6);if(this.n===this.total){this.all=true;say('Everything here is awake. The whole valley lights up.',8);}},
+  onKill(u){if(u.kind==='crystal')this.find('c'+this.cr.indexOf(u),'The crystal catches the moonlight and holds it.');},
+  update(dt){
+    const P=G.player,px=P.pos.x,pz=P.pos.z,g=G.glow,near=(o,r)=>Math.hypot(px-o.x,pz-o.z)<r,tip=(k,o,msg)=>{if(!this.hint[k]&&!this.found[k]&&near(o,105)){this.hint[k]=true;say(msg,7);}};
+    if(g){let ch=false;const col=new T.Color();for(let i=0;i<g.n;i++){if(g.lit[i])continue;const dx=g.d[i*4]-px,dz=g.d[i*4+2]-pz;if(!this.all&&dx*dx+dz*dz>1764)continue;g.lit[i]=1;ch=true;const s=g.d[i*4+3]*1.8;
+        _tm.compose(_tv.set(g.d[i*4],g.d[i*4+1]+s*.7,g.d[i*4+2]),_tq.identity(),_ts.set(s,s*1.3,s));g.m.setMatrixAt(i,_tm);g.m.getColorAt(i,col);g.m.setColorAt(i,col.multiplyScalar(2.6));}
+      if(ch){g.m.instanceMatrix.needsUpdate=true;g.m.instanceColor.needsUpdate=true;}}
+    for(const p of this.pools){tip(p.k,p,'Still water close by. Stand in it for a moment.');if(this.found[p.k])continue;if(near(p,13)){p.t+=dt;p.m.material.opacity=Math.min(.55,p.t*.27);if(p.t>2)this.find(p.k,'The pool lights from underneath.');}else{p.t=Math.max(0,p.t-dt);p.m.material.opacity=p.t*.27;}}
+    for(const f of this.falls){tip(f.k,f,'You can hear water falling to the north.');if(near(f,17))this.find(f.k,'Spray on the canopy. The falls run silver.');}
+    if(this.look){tip('look',this.look,'The tallest hill is close. Climb it.');if(near(this.look,15))this.find('look','From up here you can see the whole lake.');}
+    tip('isle',this.stone,'There is a stone on the island. Wade out to it.');if(near(this.stone,13)){this.find('isle','The island stone hums, low and steady.');}this.stone.mat.emissiveIntensity=this.found.isle?2:.15;
+    this.cr.forEach((c,i)=>{if(!c.lit)tip('c'+i,{x:c.pos.x,z:c.pos.z},'A crystal on the hilltop. A laser will wake it.');});
+    const d=Math.hypot(px,pz+430);if(d>110)this.away=true;if(this.away&&d<10){this.hold+=dt;if(this.hold>3)end(true,'You found '+this.n+' of '+this.total+' quiet things.');}else this.hold=0;
+    if(this.away&&d<45&&!this.hint.pad){this.hint.pad=true;say('Stand on the landing pad for a moment to lift off.',6);}
+  },
+  obj(){return this.n+' of '+this.total+' found · no enemies, no clock · the landing pad takes you home';},
+  navs(){const P=G.player.pos,n=[],add=(o,k)=>{if(!this.found[k]&&Math.hypot(P.x-o.x,P.z-o.z)<170)n.push({x:o.x,z:o.z});};this.pools.forEach(p=>add(p,p.k));this.falls.forEach(f=>add(f,f.k));if(this.look)add(this.look,'look');add(this.stone,'isle');this.cr.forEach((c,i)=>{if(!c.lit)add({x:c.pos.x,z:c.pos.z},'c'+i);});if(this.away)n.push({x:0,z:-430});return n;},
+  leadGoal(){return null;}
+});
 MISSIONS.push(drill(1),drill(2),drill(3));
 const PAR={strike:300,sweep:330,breach:360,anvil:300,vault:300,goliath:300,rescue:420,drill1:150,drill2:170,drill3:170};
 function aarHtml(r,m){
@@ -1702,7 +1754,7 @@ const WCX=[
           S.sc+=p;S.r++;S.log='<div class="rank">Crossing '+S.r+': '+txt+' <b>'+(p>0?'+':'')+p+'</b></div>';S.t=rand()<.5?'reckless':'cautious';draw();}));});
     };draw();}}
 ];
-const MENV={drill1:'moon',drill2:'moon',drill3:'moon',rescue:'night',valley:'temperate',goliath:'snow',vault:'temperate',strike:'temperate',escort:'temperate',hold:'snow',sweep:'temperate',recon:'moon',raid:'moon',breach:'dense',anvil:'dense',ctf:'snow',koth:'temperate',tdm:'moon'};
+const MENV={moonwater:'night',drill1:'moon',drill2:'moon',drill3:'moon',rescue:'night',valley:'temperate',goliath:'snow',vault:'temperate',strike:'temperate',escort:'temperate',hold:'snow',sweep:'temperate',recon:'moon',raid:'moon',breach:'dense',anvil:'dense',ctf:'snow',koth:'temperate',tdm:'moon'};
 MISSIONS.forEach(m=>{m.pack=m.pack||'basin';m.env=MENV[m.id]||'temperate';if(m.id==='recon'||m.id==='raid')m.timed=true;});MISSIONS[0].navs=function(){return this.phase===2?[this.lz]:[];};
 const PLANETS=[
   {key:'temperate',name:'Orrin',x:140,y:98,r:23,col:'#7fa36a',perk:'+10% salvage credits on every mission'},
@@ -1750,7 +1802,7 @@ function startMission(m,ver){
 /* ---------- menus ---------- */
 function loadSave(){try{return JSON.parse(localStorage.getItem('ironlance.v1'))||{};}catch(e){return{};}}
 function storeSave(s){try{localStorage.setItem('ironlance.v1',JSON.stringify(s));}catch(e){}}
-const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.11 carrier interior run</div>';
+const stampHtml='<div class="stamp">Build '+BUILD+' · stamped '+BUILT+' UTC · v2.12 Moonwater</div>';
 /* ---------- space flight: the transit between worlds ---------- */
 const SP={scene:new T.Scene(),grp:null,ship:{pos:new T.Vector3(),yaw:0,pitch:0,roll:0,spd:60,hull:100,hits:0,hitT:0},rocks:[],gates:[],gi:0,t:0,dest:null,flash:0,par:0,missT:0};
 (function(){
